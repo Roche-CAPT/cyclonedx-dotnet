@@ -364,7 +364,7 @@ namespace CycloneDX.Services
             }
             catch (Exception exception)
             {
-                throw new Exception($"Failed to get nuspec for {name} {version} {nuspecFilename}", exception);
+                throw new Exception($"Failed to get nuspec for {name} {version} {nuspecFilename}, perhaps you need to configure a feed (https://learn.microsoft.com/en-us/azure/devops/artifacts/nuget/nuget-exe?view=azure-devops)?", exception);
             }
         }
 
