@@ -309,56 +309,63 @@ namespace CycloneDX.Services
         private async Task<NuspecModel> GetNuspec(string name, string version, string nuspecFilename,
             FindPackageByIdResource resource)
         {
-            var nuspecModel = new NuspecModel();
-            if (nuspecFilename == null)
+            try
             {
-                var packageVersion = new NuGetVersion(version);
-                await using MemoryStream packageStream = new MemoryStream();
-                await resource.CopyNupkgToStreamAsync(name, packageVersion, packageStream, _sourceCacheContext,
-                    _logger, _cancellationToken);
-
-                using PackageArchiveReader packageReader = new PackageArchiveReader(packageStream);
-                nuspecModel.nuspecReader = await packageReader.GetNuspecReaderAsync(_cancellationToken);
-
-                if (!_disableHashComputation)
+                var nuspecModel = new NuspecModel();
+                if (nuspecFilename == null)
                 {
-                    nuspecModel.hashBytes = ComputeSha215Hash(packageStream);
-                }
-            }
-            else
-            {
-                await using (var xmlStream = _fileSystem.File.OpenRead(nuspecFilename))
-                {
-                    nuspecModel.nuspecReader = new NuspecReader(xmlStream);
-                }
+                    var packageVersion = new NuGetVersion(version);
+                    await using MemoryStream packageStream = new MemoryStream();
+                    await resource.CopyNupkgToStreamAsync(name, packageVersion, packageStream, _sourceCacheContext,
+                        _logger, _cancellationToken);
 
-                // reference: https://docs.microsoft.com/en-us/nuget/reference/cli-reference/cli-ref-add
-                // and: https://github.com/NuGet/Home/wiki/Nupkg-Metadata-File
-                //  └─<packageID>
-                //   └─<version>
-                //    ├─<packageID>.<version>.nupkg
-                //    ├─<packageID>.<version>.nupkg.sha512
-                //    └─<packageID>.nuspec
+                    using PackageArchiveReader packageReader = new PackageArchiveReader(packageStream);
+                    nuspecModel.nuspecReader = await packageReader.GetNuspecReaderAsync(_cancellationToken);
 
-                var normalizedVersion = NormalizeVersion(version);
-                string shaFilename = Path.ChangeExtension(nuspecFilename, normalizedVersion + _sha512Extension);
-                string nupkgFilename = Path.ChangeExtension(nuspecFilename, normalizedVersion + _nupkgExtension);
-
-                if (_fileSystem.File.Exists(shaFilename))
-                {
-                    string base64Hash = _fileSystem.File.ReadAllText(shaFilename);
-                    nuspecModel.hashBytes = Convert.FromBase64String(base64Hash);
-                }
-                else if (!_disableHashComputation && _fileSystem.File.Exists(nupkgFilename))
-                {
-                    await using (var nupkgStream = _fileSystem.File.OpenRead(nupkgFilename))
+                    if (!_disableHashComputation)
                     {
-                        nuspecModel.hashBytes = ComputeSha215Hash(nupkgStream);
+                        nuspecModel.hashBytes = ComputeSha215Hash(packageStream);
                     }
                 }
-            }
+                else
+                {
+                    await using (var xmlStream = _fileSystem.File.OpenRead(nuspecFilename))
+                    {
+                        nuspecModel.nuspecReader = new NuspecReader(xmlStream);
+                    }
 
-            return nuspecModel;
+                    // reference: https://docs.microsoft.com/en-us/nuget/reference/cli-reference/cli-ref-add
+                    // and: https://github.com/NuGet/Home/wiki/Nupkg-Metadata-File
+                    //  └─<packageID>
+                    //   └─<version>
+                    //    ├─<packageID>.<version>.nupkg
+                    //    ├─<packageID>.<version>.nupkg.sha512
+                    //    └─<packageID>.nuspec
+
+                    var normalizedVersion = NormalizeVersion(version);
+                    string shaFilename = Path.ChangeExtension(nuspecFilename, normalizedVersion + _sha512Extension);
+                    string nupkgFilename = Path.ChangeExtension(nuspecFilename, normalizedVersion + _nupkgExtension);
+
+                    if (_fileSystem.File.Exists(shaFilename))
+                    {
+                        string base64Hash = _fileSystem.File.ReadAllText(shaFilename);
+                        nuspecModel.hashBytes = Convert.FromBase64String(base64Hash);
+                    }
+                    else if (!_disableHashComputation && _fileSystem.File.Exists(nupkgFilename))
+                    {
+                        await using (var nupkgStream = _fileSystem.File.OpenRead(nupkgFilename))
+                        {
+                            nuspecModel.hashBytes = ComputeSha215Hash(nupkgStream);
+                        }
+                    }
+                }
+
+                return nuspecModel;
+            }
+            catch (Exception exception)
+            {
+                throw new Exception($"Failed to get nuspec for {name} {version} {nuspecFilename}", exception);
+            }
         }
 
         public async Task<Component> GetComponentAsync(NugetPackage nugetPackage)
