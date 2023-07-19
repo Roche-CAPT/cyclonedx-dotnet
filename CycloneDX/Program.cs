@@ -64,8 +64,8 @@ namespace CycloneDX
         [Option(Description = "Exclude test projects from the BOM", ShortName = "t", LongName = "exclude-test-projects")]
         bool excludetestprojects { get; }
 
-        [Option(Description = "Alternative NuGet repository URL to https://<yoururl>/nuget/<yourrepository>/v3/index.json", ShortName = "u", LongName = "url")]
-        string baseUrl { get; set; }
+        [Option(Description = "Alternative NuGet repository URLs to https://<yoururl>/nuget/<yourrepository>/v3/index.json (semicolon separated)", ShortName = "u", LongName = "urls")]
+        string baseUrls { get; set; }
 
         [Option(Description = "Alternative NuGet repository username", ShortName = "us", LongName = "baseUrlUsername")]
         string baseUrlUserName { get; set; }
@@ -220,9 +220,8 @@ namespace CycloneDX
                 }
             }
             var nugetLogger = new NuGet.Common.NullLogger();
-            var nugetInput =
-                NugetInputFactory.Create(baseUrl, baseUrlUserName, baseUrlUserPassword, isPasswordClearText);
-            var nugetService = new NugetV3Service(nugetInput, fileSystem, packageCachePathsResult.Result, githubService, nugetLogger, disableHashComputation);
+            var nugetInputs = string.IsNullOrEmpty(baseUrls) ? new List<NugetInputModel>() { null } : baseUrls.Split(";").ToList().ConvertAll(baseUrl => NugetInputFactory.Create(baseUrl, baseUrlUserName, baseUrlUserPassword, isPasswordClearText));
+            var nugetService = new NugetV3Service(nugetInputs, fileSystem, packageCachePathsResult.Result, githubService, nugetLogger, disableHashComputation);
 
             Dictionary<NugetPackage, HashSet<string>> packages;
 

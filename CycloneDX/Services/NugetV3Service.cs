@@ -17,9 +17,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Diagnostics.Contracts;
 using System.IO;
 using System.IO.Abstractions;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,7 +42,7 @@ namespace CycloneDX.Services
     /// </summary>
     public class NugetV3Service : INugetService
     {
-        private readonly SourceRepository _sourceRepository;
+        private readonly List<SourceRepository> _sourceRepositories;
         private readonly SourceCacheContext _sourceCacheContext;
         private readonly CancellationToken _cancellationToken;
         private readonly ILogger _logger;
@@ -56,7 +58,7 @@ namespace CycloneDX.Services
         private const string _sha512Extension = ".nupkg.sha512";
 
         public NugetV3Service(
-            NugetInputModel nugetInput,
+            List<NugetInputModel> nugetInputs,
             IFileSystem fileSystem,
             List<string> packageCachePaths,
             IGithubService githubService,
@@ -70,7 +72,7 @@ namespace CycloneDX.Services
             _disableHashComputation = disableHashComputation;
             _logger = logger;
 
-            _sourceRepository = SetupNugetRepository(nugetInput);
+            _sourceRepositories = nugetInputs.ConvertAll(nugetInput => SetupNugetRepository(nugetInput));
             _sourceCacheContext = new SourceCacheContext();
             _cancellationToken = CancellationToken.None;
         }
@@ -167,11 +169,11 @@ namespace CycloneDX.Services
             if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(version)) { return null; }
 
             // https://docs.microsoft.com/en-us/nuget/reference/nuget-client-sdk - Download a package
-            var resource = await _sourceRepository.GetResourceAsync<FindPackageByIdResource>();
+            var resources = (await Task.WhenAll(_sourceRepositories.ConvertAll(repository => repository.GetResourceAsync<FindPackageByIdResource>()))).ToList();
 
             var component = SetupComponent(name, version, scope);
             var nuspecFilename = GetCachedNuspecFilename(name, version);
-            var nuspecModel = await GetNuspec(name, version, nuspecFilename, resource).ConfigureAwait(false);
+            var nuspecModel = await GetNuspec(name, version, nuspecFilename, resources).ConfigureAwait(false);
             if (nuspecModel.hashBytes != null)
             {
                 var hex = BitConverter.ToString(nuspecModel.hashBytes).Replace("-", string.Empty);
@@ -307,8 +309,10 @@ namespace CycloneDX.Services
         }
 
         private async Task<NuspecModel> GetNuspec(string name, string version, string nuspecFilename,
-            FindPackageByIdResource resource)
+            List<FindPackageByIdResource> resources)
         {
+            var exceptions = new List<Exception>();
+            foreach (var resource in resources)
             try
             {
                 var nuspecModel = new NuspecModel();
@@ -364,8 +368,10 @@ namespace CycloneDX.Services
             }
             catch (Exception exception)
             {
-                throw new Exception($"Failed to get nuspec for {name} {version} {nuspecFilename}, perhaps you need to configure a feed (https://learn.microsoft.com/en-us/azure/devops/artifacts/nuget/nuget-exe?view=azure-devops)?", exception);
+                exceptions.Add(exception);
             }
+
+            throw new AggregateException($"Failed to get nuspec for {name} {version} {nuspecFilename}, perhaps you need to configure a feed (https://learn.microsoft.com/en-us/azure/devops/artifacts/nuget/nuget-exe?view=azure-devops)?", exceptions);
         }
 
         public async Task<Component> GetComponentAsync(NugetPackage nugetPackage)
