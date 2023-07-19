@@ -69,9 +69,9 @@ namespace CycloneDX.Tests
             var mockProjectAssetsFileService = new Mock<IProjectAssetsFileService>();
             mockProjectAssetsFileService
                 .Setup(s => s.GetNugetPackages(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>()))
-                .Returns(new HashSet<NugetPackage>
+                .Returns(new Dictionary<NugetPackage, HashSet<string>>
                 {
-                    new NugetPackage { Name = "Package", Version = "1.2.3" },
+                    {  new NugetPackage { Name = "Package", Version = "1.2.3" }, new HashSet<string>() },
                 });
             var projectFileService = new ProjectFileService(
                 mockFileSystem,
@@ -81,7 +81,7 @@ namespace CycloneDX.Tests
 
             var packages = await projectFileService.GetProjectNugetPackagesAsync(XFS.Path(@"c:\Project\Project.csproj"), "", false, false, "", "").ConfigureAwait(false);
 
-            Assert.Collection(packages,
+            Assert.Collection(packages.Keys,
                 item => {
                     Assert.Equal("Package", item.Name);
                     Assert.Equal("1.2.3", item.Version);
@@ -104,9 +104,9 @@ namespace CycloneDX.Tests
             var mockProjectAssetsFileService = new Mock<IProjectAssetsFileService>();
             mockProjectAssetsFileService
                 .Setup(s => s.GetNugetPackages(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>()))
-                .Returns(new HashSet<NugetPackage>
+                .Returns(new Dictionary<NugetPackage, HashSet<string>>
                 {
-                    new NugetPackage { Name = "Package", Version = "1.2.3" },
+                    { new NugetPackage { Name = "Package", Version = "1.2.3" }, new HashSet<string>() },
                 });
             var projectFileService = new ProjectFileService(
                 mockFileSystem,
@@ -117,7 +117,7 @@ namespace CycloneDX.Tests
 
             var packages = await projectFileService.GetProjectNugetPackagesAsync(XFS.Path(@"c:\Project\Project.csproj"), "", false, false, "", "").ConfigureAwait(false);
 
-            Assert.Collection(packages,
+            Assert.Collection(packages.Keys,
                 item => {
                     Assert.Equal("Package", item.Name);
                     Assert.Equal("1.2.3", item.Version);
@@ -140,11 +140,11 @@ namespace CycloneDX.Tests
             var mockProjectAssetsFileService = new Mock<IProjectAssetsFileService>();
             mockProjectAssetsFileService
                 .Setup(s => s.GetNugetPackages(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>()))
-                .Returns(new HashSet<NugetPackage>
+                .Returns(new Dictionary<NugetPackage, HashSet<string>>
                 {
-                    new NugetPackage { Name = "Package1", Version = "1.2.3" },
-                    new NugetPackage { Name = "Package2", Version = "1.2.3" },
-                    new NugetPackage { Name = "Package3", Version = "1.2.3" },
+                    { new NugetPackage { Name = "Package1", Version = "1.2.3" }, new HashSet<string>() },
+                    { new NugetPackage { Name = "Package2", Version = "1.2.3" }, new HashSet<string>() },
+                    { new NugetPackage { Name = "Package3", Version = "1.2.3" }, new HashSet<string>() },
                 });
             var projectFileService = new ProjectFileService(
                 mockFileSystem,
@@ -153,7 +153,7 @@ namespace CycloneDX.Tests
                 mockProjectAssetsFileService.Object);
 
             var packages = await projectFileService.GetProjectNugetPackagesAsync(XFS.Path(@"c:\Project\Project.csproj"), "", false, false, "", "").ConfigureAwait(false);
-            var sortedPackages = new List<NugetPackage>(packages);
+            var sortedPackages = new List<NugetPackage>(packages.Keys);
             sortedPackages.Sort();
 
             Assert.Collection(sortedPackages,
@@ -178,15 +178,15 @@ namespace CycloneDX.Tests
             mockPackageFileService
                 .Setup(s => s.GetNugetPackagesAsync(It.IsAny<string>()))
                 .ReturnsAsync(
-                    new HashSet<NugetPackage>
+                    new Dictionary<NugetPackage, HashSet<string>>
                     {
-                        new NugetPackage { Name = "Package", Version = "1.2.3" },
+                        { new NugetPackage { Name = "Package", Version = "1.2.3" }, new HashSet<string>() },
                     }
                 );
             var mockProjectAssetsFileService = new Mock<IProjectAssetsFileService>();
             mockProjectAssetsFileService
                 .Setup(s => s.GetNugetPackages(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>()))
-                .Returns(new HashSet<NugetPackage>());
+                .Returns(new Dictionary<NugetPackage, HashSet<string>>());
             var projectFileService = new ProjectFileService(
                 mockFileSystem,
                 mockDotnetUtilsService.Object,
@@ -195,7 +195,7 @@ namespace CycloneDX.Tests
 
             var packages = await projectFileService.GetProjectNugetPackagesAsync(XFS.Path(@"c:\Project\Project.csproj"), "", false, false, "", "").ConfigureAwait(false);
 
-            Assert.Collection(packages,
+            Assert.Collection(packages.Keys,
                 item => {
                     Assert.Equal("Package", item.Name);
                     Assert.Equal("1.2.3", item.Version);
@@ -218,17 +218,17 @@ namespace CycloneDX.Tests
             mockPackageFileService
                 .Setup(s => s.GetNugetPackagesAsync(It.IsAny<string>()))
                 .ReturnsAsync(
-                    new HashSet<NugetPackage>
+                    new Dictionary<NugetPackage, HashSet<string>>
                     {
-                    new NugetPackage { Name = "Package1", Version = "1.2.3" },
-                    new NugetPackage { Name = "Package2", Version = "1.2.3" },
-                    new NugetPackage { Name = "Package3", Version = "1.2.3" },
+                        { new NugetPackage { Name = "Package1", Version = "1.2.3" }, new HashSet<string>() },
+                        { new NugetPackage { Name = "Package2", Version = "1.2.3" }, new HashSet<string>() },
+                        { new NugetPackage { Name = "Package3", Version = "1.2.3" }, new HashSet<string>() },
                     }
                 );
             var mockProjectAssetsFileService = new Mock<IProjectAssetsFileService>();
             mockProjectAssetsFileService
                 .Setup(s => s.GetNugetPackages(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>()))
-                .Returns(new HashSet<NugetPackage>());
+                .Returns(new Dictionary<NugetPackage, HashSet<string>> ());
             var projectFileService = new ProjectFileService(
                 mockFileSystem,
                 mockDotnetUtilsService.Object,
@@ -236,7 +236,7 @@ namespace CycloneDX.Tests
                 mockProjectAssetsFileService.Object);
 
             var packages = await projectFileService.GetProjectNugetPackagesAsync(XFS.Path(@"c:\Project\Project.csproj"), "", false, false, "", "").ConfigureAwait(false);
-            var sortedPackages = new List<NugetPackage>(packages);
+            var sortedPackages = new List<NugetPackage>(packages.Keys);
             sortedPackages.Sort();
 
             Assert.Collection(sortedPackages,

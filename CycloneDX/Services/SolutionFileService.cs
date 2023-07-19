@@ -82,19 +82,19 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="solutionFilePath"></param>
         /// <returns></returns>
-        public async Task<HashSet<NugetPackage>> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
+        public async Task<Dictionary<NugetPackage, HashSet<string>>> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
         {
             if (!_fileSystem.File.Exists(solutionFilePath))
             {
                 Console.Error.WriteLine($"Solution file \"{solutionFilePath}\" does not exist");
-                return new HashSet<NugetPackage>();
+                return new Dictionary<NugetPackage, HashSet<string>>();
             }
 
             Console.WriteLine();
             Console.WriteLine($"» Solution: {solutionFilePath}");
             Console.WriteLine("  Getting projects");
 
-            var packages = new HashSet<NugetPackage>();
+            var packages = new Dictionary<NugetPackage, HashSet<string>>();
 
             var projectPaths = await GetSolutionProjectReferencesAsync(solutionFilePath).ConfigureAwait(false);
 
@@ -109,20 +109,21 @@ namespace CycloneDX.Services
 
             // Process first all productive projects, then test projects (scope order)
             var projectQuery = from p in projectPaths orderby ProjectFileService.IsTestProject(p) select p;
-            var directReferencePackages = new HashSet<NugetPackage>();
             foreach (var projectFilePath in projectQuery)
             {
                 Console.WriteLine();
                 var projectPackages = await _projectFileService.GetProjectNugetPackagesAsync(projectFilePath, baseIntermediateOutputPath, excludeTestProjects, excludeDev, framework, runtime).ConfigureAwait(false);
-                directReferencePackages.UnionWith(projectPackages.Where(p => p.IsDirectReference));
-                packages.UnionWith(projectPackages);
-            }
-
-            // Ensure packages which were discovered later are reflected as direct references in the final list.
-            foreach (var directPackage in directReferencePackages)
-            {
-                packages.TryGetValue(directPackage, out var package);
-                package.IsDirectReference = true;
+                foreach (var projectPackage in projectPackages.Keys)
+                {
+                    if (!packages.ContainsKey(projectPackage)) packages[projectPackage] = new HashSet<string>();
+                    else
+                    {
+                        // Ensure packages which were discovered later are reflected as direct references in the final list.
+                        packages.Keys.FirstOrDefault(k => k.Equals(projectPackage)).IsDirectReference = true;
+                    }
+                    packages[projectPackage].Union(projectPackages[projectPackage]);
+                    packages[projectPackage].Add(projectFilePath);
+                }
             }
 
             return packages;

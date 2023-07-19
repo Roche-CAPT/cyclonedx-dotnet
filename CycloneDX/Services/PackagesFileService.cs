@@ -22,6 +22,7 @@ using System.IO.Abstractions;
 using System.Threading.Tasks;
 using CycloneDX.Interfaces;
 using CycloneDX.Models;
+using System;
 
 namespace CycloneDX.Services
 {
@@ -46,9 +47,9 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="packagesFilePath"></param>
         /// <returns></returns>
-        public async Task<HashSet<NugetPackage>> GetNugetPackagesAsync(string packagesFilePath)
+        public async Task<Dictionary<NugetPackage, HashSet<string>>> GetNugetPackagesAsync(string packagesFilePath)
         {
-            var packages = new HashSet<NugetPackage>();
+            var packages = new Dictionary<NugetPackage, HashSet<string>>();
             using (StreamReader fileReader = _fileSystem.File.OpenText(packagesFilePath))
             {
                 using (XmlReader reader = XmlReader.Create(fileReader, _xmlReaderSettings))
@@ -57,11 +58,13 @@ namespace CycloneDX.Services
                     {
                         if (reader.IsStartElement() && reader.Name == "package")
                         {
-                            packages.Add(new NugetPackage
+                            var set = new HashSet<string>();
+                            set.Add(packagesFilePath);
+                            packages[new NugetPackage
                             {
                                 Name = reader["id"],
                                 Version = reader["version"],
-                            });
+                            }] = set;
                         }
                     }
                 }
@@ -74,15 +77,19 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="directoryPath"></param>
         /// <returns></returns>
-        public async Task<HashSet<NugetPackage>> RecursivelyGetNugetPackagesAsync(string directoryPath)
+        public async Task<Dictionary<NugetPackage, HashSet<string>>> RecursivelyGetNugetPackagesAsync(string directoryPath)
         {
-            var packages = new HashSet<NugetPackage>();
+            var packages = new Dictionary<NugetPackage, HashSet<string>>();
             var packageFiles = _fileDiscoveryService.GetPackagesConfigFiles(directoryPath);
 
             foreach (var packageFile in packageFiles)
             {
                 var newPackages = await GetNugetPackagesAsync(packageFile).ConfigureAwait(false);
-                packages.UnionWith(newPackages);
+                foreach (var package in newPackages.Keys)
+                {
+                    if (!packages.ContainsKey(package)) packages[package] = new HashSet<String>();
+                    packages[package].UnionWith(newPackages[package]);
+                }
             }
 
             return packages;

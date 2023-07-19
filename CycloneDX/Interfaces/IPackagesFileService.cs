@@ -23,7 +23,7 @@ namespace CycloneDX.Interfaces
 {
     public interface IPackagesFileService 
     {
-        Task<HashSet<NugetPackage>> GetNugetPackagesAsync(string packagesFilePath);
-        Task<HashSet<NugetPackage>> RecursivelyGetNugetPackagesAsync(string directoryPath);
+        Task<Dictionary<NugetPackage, HashSet<string>>> GetNugetPackagesAsync(string packagesFilePath);
+        Task<Dictionary<NugetPackage, HashSet<string>>> RecursivelyGetNugetPackagesAsync(string directoryPath);
     }
 }

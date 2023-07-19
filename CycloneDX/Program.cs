@@ -224,7 +224,7 @@ namespace CycloneDX
                 NugetInputFactory.Create(baseUrl, baseUrlUserName, baseUrlUserPassword, isPasswordClearText);
             var nugetService = new NugetV3Service(nugetInput, fileSystem, packageCachePathsResult.Result, githubService, nugetLogger, disableHashComputation);
 
-            var packages = new HashSet<NugetPackage>();
+            Dictionary<NugetPackage, HashSet<string>> packages;
 
             // determine what we are analyzing and do the analysis
             var fullSolutionOrProjectFilePath = Program.fileSystem.Path.GetFullPath(SolutionOrProjectFile);
@@ -288,21 +288,28 @@ namespace CycloneDX
             try
             {
                 var bomRefLookup = new Dictionary<(string, string), string>();
-                foreach (var package in packages)
+                foreach (var package in packages.Keys)
                 {
-                    var component = await nugetService.GetComponentAsync(package).ConfigureAwait(false);
-                    if (component != null)
+                    try
                     {
-                        if (component.Scope != Component.ComponentScope.Excluded || !excludeDev)
+                        var component = await nugetService.GetComponentAsync(package).ConfigureAwait(false);
+                        if (component != null)
                         {
-                            components.Add(component);
+                            if (component.Scope != Component.ComponentScope.Excluded || !excludeDev)
+                            {
+                                components.Add(component);
+                            }
+                            packageToComponent[package] = component;
+                            bomRefLookup[(component.Name.ToLower(CultureInfo.InvariantCulture), (component.Version.ToLower(CultureInfo.InvariantCulture)))] = component.BomRef;
                         }
-                        packageToComponent[package] = component;
-                        bomRefLookup[(component.Name.ToLower(CultureInfo.InvariantCulture), (component.Version.ToLower(CultureInfo.InvariantCulture)))] = component.BomRef;
+                    }
+                    catch (Exception exception)
+                    {
+                        throw new Exception($"Failed to convert package {package.Name} {package.Version} into a component.  Package is used in {string.Join(", ", packages[package])}.", exception);
                     }
                 }
                 // now that we have all the bom ref lookups we need to enumerate all the dependencies
-                foreach (var package in packages)
+                foreach (var package in packages.Keys)
                 {
                     var packageDependencies = new Dependency
                     {
@@ -352,7 +359,7 @@ namespace CycloneDX
                 return (int)ExitCode.GitHubLicenseResolutionFailed;
             }
 
-            var directPackageDependencies = packages.Where(p => p.IsDirectReference).Select(p => packageToComponent[p].BomRef).ToHashSet();
+            var directPackageDependencies = packages.Keys.Where(p => p.IsDirectReference).Select(p => packageToComponent[p].BomRef).ToHashSet();
             // now we loop through all the dependencies to check which are direct
             foreach (var dep in dependencies)
             {

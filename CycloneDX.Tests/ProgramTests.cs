@@ -56,7 +56,7 @@ namespace CycloneDX.Tests
             var mockSolutionFileService = new Mock<ISolutionFileService>();
             mockSolutionFileService
                 .Setup(s => s.GetSolutionNugetPackages(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<string>(), It.IsAny<string>()))
-                .ReturnsAsync(new HashSet<NugetPackage>());
+                .ReturnsAsync(new Dictionary<NugetPackage, HashSet<string>>());
             Program.fileSystem = mockFileSystem;
             Program.solutionFileService = mockSolutionFileService.Object;
             var args = new string[]
@@ -81,7 +81,7 @@ namespace CycloneDX.Tests
             var mockSolutionFileService = new Mock<ISolutionFileService>();
             mockSolutionFileService
                 .Setup(s => s.GetSolutionNugetPackages(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<string>(), It.IsAny<string>()))
-                .ReturnsAsync(new HashSet<NugetPackage>());
+                .ReturnsAsync(new Dictionary<NugetPackage, HashSet<string>>());
             Program.fileSystem = mockFileSystem;
             Program.solutionFileService = mockSolutionFileService.Object;
             var args = new string[]
