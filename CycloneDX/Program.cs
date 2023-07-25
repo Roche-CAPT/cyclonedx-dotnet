@@ -223,7 +223,7 @@ namespace CycloneDX
             var nugetInputs = string.IsNullOrEmpty(baseUrls) ? new List<NugetInputModel>() { null } : baseUrls.Split(";").ToList().ConvertAll(baseUrl => NugetInputFactory.Create(baseUrl, baseUrlUserName, baseUrlUserPassword, isPasswordClearText));
             var nugetService = new NugetV3Service(nugetInputs, fileSystem, packageCachePathsResult.Result, githubService, nugetLogger, disableHashComputation);
 
-            Dictionary<NugetPackage, HashSet<string>> packages;
+            NugetPackages packages;
 
             // determine what we are analyzing and do the analysis
             var fullSolutionOrProjectFilePath = Program.fileSystem.Path.GetFullPath(SolutionOrProjectFile);
@@ -287,7 +287,7 @@ namespace CycloneDX
             try
             {
                 var bomRefLookup = new Dictionary<(string, string), string>();
-                foreach (var package in packages.Keys)
+                foreach (var package in packages.PackageCollection)
                 {
                     try
                     {
@@ -304,11 +304,11 @@ namespace CycloneDX
                     }
                     catch (Exception exception)
                     {
-                        throw new Exception($"Failed to convert package {package.Name} {package.Version} into a component.  Package is used in {string.Join(", ", packages[package])}.", exception);
+                        throw new Exception($"Failed to convert package {package.Name} {package.Version} into a component.  Package is used in {string.Join(", ", packages.PackageSources(package))}.", exception);
                     }
                 }
                 // now that we have all the bom ref lookups we need to enumerate all the dependencies
-                foreach (var package in packages.Keys)
+                foreach (var package in packages.PackageCollection)
                 {
                     var packageDependencies = new Dependency
                     {
@@ -358,7 +358,7 @@ namespace CycloneDX
                 return (int)ExitCode.GitHubLicenseResolutionFailed;
             }
 
-            var directPackageDependencies = packages.Keys.Where(p => p.IsDirectReference).Select(p => packageToComponent[p].BomRef).ToHashSet();
+            var directPackageDependencies = packages.PackageCollection.Where(p => p.IsDirectReference).Select(p => packageToComponent[p].BomRef).ToHashSet();
             // now we loop through all the dependencies to check which are direct
             foreach (var dep in dependencies)
             {

@@ -1,0 +1,84 @@
+// This file is part of CycloneDX Tool for .NET
+//
+// Licensed under the Apache License, Version 2.0 (the “License”);
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an “AS IS” BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) OWASP Foundation. All Rights Reserved.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace CycloneDX.Models
+{
+    public class NugetPackages
+    {
+        protected Dictionary<NugetPackage, HashSet<string>> Packages { get; set; } = new Dictionary<NugetPackage, HashSet<string>>(); //key: package ~ value: sourcefiles
+
+        public NugetPackages()
+        {
+        }
+
+        public NugetPackages(List<NugetPackage> packages)
+        {
+            foreach (var package in packages)
+            {
+                Add(package, null);
+            }
+        }
+
+        public void Add(NugetPackage package, string sourceFile)
+        {
+            if (!Packages.ContainsKey(package)) Packages[package] = new HashSet<string>();
+            if (sourceFile != null) Packages[package].Add(sourceFile);
+        }
+
+        public bool IsEmpty
+        {
+            get
+            {
+                return !Packages.Any();
+            }
+        }
+
+        public ICollection<string> PackageSources(NugetPackage package)
+        {
+            return Packages[package];
+        }
+
+        public ICollection<NugetPackage> PackageCollection
+        {
+            get
+            {
+                return Packages.Keys;
+            }
+        }
+
+        public void Add(NugetPackages packages, string sourceFile)
+        {
+            foreach (var other in packages.Packages.Keys)
+            {
+                if (!Packages.ContainsKey(other)) Packages[other] = new HashSet<string>();
+                else
+                {
+                    // Ensure packages which were discovered later are reflected as direct references
+                    Packages.Keys.FirstOrDefault(k => k.Equals(other)).IsDirectReference = true;
+                }
+                Packages[other].Union(packages.Packages[other]);
+                if (sourceFile != null) Packages[other].Add(sourceFile);
+            }
+        }
+    }
+}

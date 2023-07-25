@@ -102,12 +102,12 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="projectFilePath"></param>
         /// <returns></returns>
-        public async Task<Dictionary<NugetPackage, HashSet<string>>> GetProjectNugetPackagesAsync(string projectFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
+        public async Task<NugetPackages> GetProjectNugetPackagesAsync(string projectFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
         {
             if (!_fileSystem.File.Exists(projectFilePath))
             {
                 Console.Error.WriteLine($"Project file \"{projectFilePath}\" does not exist");
-                return new Dictionary<NugetPackage, HashSet<string>>();
+                return new NugetPackages();
             }
 
             var isTestProject = IsTestProject(projectFilePath);
@@ -118,7 +118,7 @@ namespace CycloneDX.Services
             if (excludeTestProjects && isTestProject)
             {
                 Console.WriteLine($"Skipping: {projectFilePath}");
-                return new Dictionary<NugetPackage, HashSet<string>>();
+                return new NugetPackages();
             }
 
             if (!DisablePackageRestore) {
@@ -146,7 +146,7 @@ namespace CycloneDX.Services
 
 
             // if there are no project file package references look for a packages.config
-            if (!packages.Any())
+            if (packages.IsEmpty)
             {
                 Console.WriteLine("  No packages found");
                 var directoryPath = _fileSystem.Path.GetDirectoryName(projectFilePath);
@@ -165,19 +165,14 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="projectFilePath"></param>
         /// <returns></returns>
-        public async Task<Dictionary<NugetPackage, HashSet<string>>> RecursivelyGetProjectNugetPackagesAsync(string projectFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
+        public async Task<NugetPackages> RecursivelyGetProjectNugetPackagesAsync(string projectFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
         {
             var nugetPackages = await GetProjectNugetPackagesAsync(projectFilePath, baseIntermediateOutputPath, excludeTestProjects, excludeDev, framework, runtime).ConfigureAwait(false);
             var projectReferences = await RecursivelyGetProjectReferencesAsync(projectFilePath).ConfigureAwait(false);
             foreach (var project in projectReferences)
             {
                 var projectNugetPackages = await GetProjectNugetPackagesAsync(project, baseIntermediateOutputPath, excludeTestProjects, excludeDev, framework, runtime).ConfigureAwait(false);
-                
-                foreach (var package in projectNugetPackages.Keys)
-                {
-                    if (!nugetPackages.ContainsKey(package)) nugetPackages[package] = new HashSet<String>();
-                    nugetPackages[package].Union(projectNugetPackages[package]);
-                }
+                nugetPackages.Add(projectNugetPackages, null);
 
             }
             return nugetPackages;

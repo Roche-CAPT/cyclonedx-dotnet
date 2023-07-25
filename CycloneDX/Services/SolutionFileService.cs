@@ -82,19 +82,19 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="solutionFilePath"></param>
         /// <returns></returns>
-        public async Task<Dictionary<NugetPackage, HashSet<string>>> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
+        public async Task<NugetPackages> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
         {
             if (!_fileSystem.File.Exists(solutionFilePath))
             {
                 Console.Error.WriteLine($"Solution file \"{solutionFilePath}\" does not exist");
-                return new Dictionary<NugetPackage, HashSet<string>>();
+                return new NugetPackages();
             }
 
             Console.WriteLine();
             Console.WriteLine($"» Solution: {solutionFilePath}");
             Console.WriteLine("  Getting projects");
 
-            var packages = new Dictionary<NugetPackage, HashSet<string>>();
+            var packages = new NugetPackages();
 
             var projectPaths = await GetSolutionProjectReferencesAsync(solutionFilePath).ConfigureAwait(false);
 
@@ -113,17 +113,7 @@ namespace CycloneDX.Services
             {
                 Console.WriteLine();
                 var projectPackages = await _projectFileService.GetProjectNugetPackagesAsync(projectFilePath, baseIntermediateOutputPath, excludeTestProjects, excludeDev, framework, runtime).ConfigureAwait(false);
-                foreach (var projectPackage in projectPackages.Keys)
-                {
-                    if (!packages.ContainsKey(projectPackage)) packages[projectPackage] = new HashSet<string>();
-                    else
-                    {
-                        // Ensure packages which were discovered later are reflected as direct references in the final list.
-                        packages.Keys.FirstOrDefault(k => k.Equals(projectPackage)).IsDirectReference = true;
-                    }
-                    packages[projectPackage].Union(projectPackages[projectPackage]);
-                    packages[projectPackage].Add(projectFilePath);
-                }
+                packages.Add(projectPackages, projectFilePath);
             }
 
             return packages;

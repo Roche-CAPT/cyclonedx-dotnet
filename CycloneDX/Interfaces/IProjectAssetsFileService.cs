@@ -22,6 +22,6 @@ namespace CycloneDX.Interfaces
 {
     public interface IProjectAssetsFileService 
     {
-        Dictionary<NugetPackage, HashSet<string>> GetNugetPackages(string projectFilePath, string projectAssetsFilePath, bool IsTestProject, bool excludeDev);
+        NugetPackages GetNugetPackages(string projectFilePath, string projectAssetsFilePath, bool IsTestProject, bool excludeDev);
     }
 }

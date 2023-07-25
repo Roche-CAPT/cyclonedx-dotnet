@@ -40,9 +40,9 @@ namespace CycloneDX.Services
             _assetFileReaderFactory = assetFileReaderFactory;
         }
 
-        public Dictionary<NugetPackage, HashSet<string>> GetNugetPackages(string projectFilePath, string projectAssetsFilePath, bool isTestProject, bool excludeDev)
+        public NugetPackages GetNugetPackages(string projectFilePath, string projectAssetsFilePath, bool isTestProject, bool excludeDev)
         {
-            var packages = new Dictionary<NugetPackage, HashSet<string>>();
+            var packages = new NugetPackages();
 
             if (_fileSystem.File.Exists(projectAssetsFilePath))
             {
@@ -51,7 +51,7 @@ namespace CycloneDX.Services
 
                 foreach (var targetRuntime in assetsFile.Targets)
                 {
-                    var runtimePackages = new Dictionary<NugetPackage, HashSet<string>>();
+                    var runtimePackages = new NugetPackages();
                     var targetFramework = assetsFile.PackageSpec.GetTargetFramework(targetRuntime.TargetFramework);
                     var dependencies = targetFramework.Dependencies;
 
@@ -81,18 +81,12 @@ namespace CycloneDX.Services
                         {
                             package.Dependencies.Add(dep.Id, dep.VersionRange?.ToNormalizedString());
                         }
-                        var set = new HashSet<string>();
-                        set.Add(projectAssetsFilePath);
-                        runtimePackages[package] = set;
+                        runtimePackages.Add(package, projectAssetsFilePath);
                     }
 
                     ResolveDependencyVersionRanges(runtimePackages);
 
-                    foreach (var package in runtimePackages.Keys)
-                    {
-                        if (!packages.ContainsKey(package)) packages[package] = new HashSet<String>();
-                        packages[package].UnionWith(runtimePackages[package]);
-                    }
+                    packages.Add(runtimePackages, null);
                 }
             }
 
@@ -110,20 +104,20 @@ namespace CycloneDX.Services
         /// <summary>
         /// Updates all dependencies with version ranges to the version it was resolved to.
         /// </summary>
-        private static void ResolveDependencyVersionRanges(Dictionary<NugetPackage, HashSet<string>> runtimePackages)
+        private static void ResolveDependencyVersionRanges(NugetPackages runtimePackages)
         {
-            var runtimePackagesLookup = runtimePackages.ToLookup(x => x.Key.Name.ToLowerInvariant());
-            foreach (var runtimePackage in runtimePackages)
+            var runtimePackagesLookup = runtimePackages.PackageCollection.ToLookup(x => x.Name.ToLowerInvariant());
+            foreach (var runtimePackage in runtimePackages.PackageCollection)
             {
-                foreach (var dependency in runtimePackage.Key.Dependencies.ToList())
+                foreach (var dependency in runtimePackage.Dependencies.ToList())
                 {
                     if (!NuGetVersion.TryParse(dependency.Value, out _) && VersionRange.TryParse(dependency.Value, out VersionRange versionRange))
                     {
                         var normalizedDependencyKey = dependency.Key.ToLowerInvariant();
-                        var package = runtimePackagesLookup[normalizedDependencyKey].FirstOrDefault(pkg => versionRange.Satisfies(NuGetVersion.Parse(pkg.Key.Version)));
-                        if (package.Key != default)
+                        var package = runtimePackagesLookup[normalizedDependencyKey].FirstOrDefault(pkg => versionRange.Satisfies(NuGetVersion.Parse(pkg.Version)));
+                        if (package != default)
                         {
-                            runtimePackage.Key.Dependencies[dependency.Key] = package.Key.Version;
+                            runtimePackage.Dependencies[dependency.Key] = package.Version;
                         }
                         else
                         {

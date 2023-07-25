@@ -38,7 +38,7 @@ namespace CycloneDX.Tests
 
             var packages = await packagesFileService.GetNugetPackagesAsync(XFS.Path(@"c:\Project\packages.config")).ConfigureAwait(false);
             
-            Assert.Collection(packages.Keys,
+            Assert.Collection(packages.PackageCollection,
                 item => {
                     Assert.Equal("Package", item.Name);
                     Assert.Equal("1.2.3", item.Version);
@@ -61,7 +61,7 @@ namespace CycloneDX.Tests
             var packagesFileService = new PackagesFileService(mockFileSystem);
 
             var packages = await packagesFileService.GetNugetPackagesAsync(XFS.Path(@"c:\Project\packages.config")).ConfigureAwait(false);
-            var sortedPackages = new List<NugetPackage>(packages.Keys);
+            var sortedPackages = new List<NugetPackage>(packages.PackageCollection);
             sortedPackages.Sort();
 
             Assert.Collection(sortedPackages,
