@@ -72,7 +72,7 @@ namespace CycloneDX.Services
             _disableHashComputation = disableHashComputation;
             _logger = logger;
 
-            _sourceRepositories = nugetInputs.ConvertAll(nugetInput => SetupNugetRepository(nugetInput));
+            _sourceRepositories = nugetInputs == null ? new List<SourceRepository>() { SetupNugetRepository(null)  } : nugetInputs.ConvertAll(nugetInput => SetupNugetRepository(nugetInput));
             _sourceCacheContext = new SourceCacheContext();
             _cancellationToken = CancellationToken.None;
         }
