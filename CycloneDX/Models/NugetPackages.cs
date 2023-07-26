@@ -81,7 +81,7 @@ namespace CycloneDX.Models
             foreach (var other in packages.Packages.Keys)
             {
                 if (!Packages.ContainsKey(other)) Packages[other] = new HashSet<string>();
-                else
+                else if (other.IsDirectReference)
                 {
                     // Ensure packages which were discovered later are reflected as direct references
                     Packages.Keys.FirstOrDefault(k => k.Equals(other)).IsDirectReference = true;
