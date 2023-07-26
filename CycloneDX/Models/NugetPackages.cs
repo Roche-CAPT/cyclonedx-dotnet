@@ -27,6 +27,8 @@ namespace CycloneDX.Models
     {
         protected Dictionary<NugetPackage, HashSet<string>> Packages { get; set; } = new Dictionary<NugetPackage, HashSet<string>>(); //key: package ~ value: sourcefiles
 
+        protected Dictionary<string, HashSet<string>> TargetFrameworks { get; set; } = new Dictionary<string, HashSet<string>>(); //key: version ~ value: sourcefiles
+
         public NugetPackages()
         {
         }
@@ -66,6 +68,14 @@ namespace CycloneDX.Models
             }
         }
 
+        public ICollection<string> TargetFrameworksCollection
+        {
+            get
+            {
+                return TargetFrameworks.Keys;
+            }
+        }
+
         public void Add(NugetPackages packages, string sourceFile)
         {
             foreach (var other in packages.Packages.Keys)
@@ -78,6 +88,22 @@ namespace CycloneDX.Models
                 }
                 Packages[other].Union(packages.Packages[other]);
                 if (sourceFile != null) Packages[other].Add(sourceFile);
+            }
+
+            foreach (var other in packages.TargetFrameworks.Keys)
+            {
+                if (!TargetFrameworks.ContainsKey(other)) TargetFrameworks[other] = new HashSet<string>();
+                TargetFrameworks[other].Union(packages.TargetFrameworks[other]);
+                if (sourceFile != null) TargetFrameworks[other].Add(sourceFile);
+            }
+        }
+
+        public void AddTargetFrameworks(HashSet<string> targetFrameworks, string sourceFile)
+        {
+            foreach (var targetFrameworkVersion in targetFrameworks)
+            {
+                if (!TargetFrameworks.ContainsKey(targetFrameworkVersion)) TargetFrameworks[targetFrameworkVersion] = new HashSet<string>();
+                if (sourceFile != null) TargetFrameworks[targetFrameworkVersion].Add(sourceFile);
             }
         }
     }

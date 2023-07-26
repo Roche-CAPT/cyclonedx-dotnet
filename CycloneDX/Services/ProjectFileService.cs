@@ -24,6 +24,8 @@ using System.IO.Abstractions;
 using System.Threading.Tasks;
 using CycloneDX.Interfaces;
 using CycloneDX.Models;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace CycloneDX.Services
 {
@@ -72,14 +74,50 @@ namespace CycloneDX.Services
                 return false;
             }
 
-            XmlElement testSdkReference = xmldoc.SelectSingleNode("/Project/ItemGroup/PackageReference[@Include='Microsoft.NET.Test.Sdk']") as XmlElement;
+            XmlNamespaceManager nsmgr = new XmlNamespaceManager(xmldoc.NameTable);
+            nsmgr.AddNamespace("msbuild", GetProjectFileNamespace(xmldoc));
+
+            XmlElement testSdkReference = xmldoc.SelectSingleNode("/msbuild:Project/msbuild:ItemGroup/msbuild:PackageReference[@Include='Microsoft.NET.Test.Sdk']", nsmgr) as XmlElement;
             if (testSdkReference != null)
             {
                 return true;
             }
             
-            XmlElement testProjectPropertyGroup = xmldoc.SelectSingleNode("/Project/PropertyGroup[IsTestProject='true']") as XmlElement;
+            XmlElement testProjectPropertyGroup = xmldoc.SelectSingleNode("/msbuild:Project/msbuild:PropertyGroup[msbuild:IsTestProject='true']", nsmgr) as XmlElement;
             return testProjectPropertyGroup != null;
+        }
+
+        protected static string GetProjectFileNamespace(XmlDocument xmldoc)
+        {
+            if (xmldoc.DocumentElement.HasAttribute("xmlns")) return xmldoc.DocumentElement.Attributes["xmlns"].Value;
+            return "http://schemas.microsoft.com/developer/msbuild/2003";
+        }
+
+        public static HashSet<string> GetTargetFrameworks(string projectFilePath)
+        {
+            XmlDocument xmldoc = new XmlDocument();
+            try
+            {
+                xmldoc.Load(projectFilePath);
+            }
+            catch (DirectoryNotFoundException /*ex*/)
+            {
+                return new HashSet<string>();
+            }
+
+            XmlNamespaceManager nsmgr = new XmlNamespaceManager(xmldoc.NameTable);
+            nsmgr.AddNamespace("msbuild", GetProjectFileNamespace(xmldoc));
+            var RetVal = new HashSet<string>();
+
+            foreach (XmlNode node in xmldoc.SelectNodes("/msbuild:Project/msbuild:ItemGroup/msbuild:Reference/msbuild:RequiredTargetFramework", nsmgr))
+            {
+                RetVal.Add(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"));
+            }
+            foreach (XmlNode node in xmldoc.SelectNodes("/msbuild:Project/msbuild:PropertyGroup/msbuild:TargetFrameworkVersion", nsmgr))
+            {
+                RetVal.Add(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"));
+            }
+            return RetVal;
         }
 
         static internal String GetProjectProperty(string projectFilePath, string baseIntermediateOutputPath)
@@ -157,6 +195,10 @@ namespace CycloneDX.Services
                     packages = await _packagesFileService.GetNugetPackagesAsync(packagesPath).ConfigureAwait(false);
                 }
             }
+
+            // Add framework versions
+            packages.AddTargetFrameworks(GetTargetFrameworks(projectFilePath), projectFilePath);
+
             return packages;
         }
 

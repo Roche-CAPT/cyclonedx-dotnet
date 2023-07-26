@@ -28,6 +28,8 @@ using CycloneDX.Services;
 using System.Reflection;
 using System.Linq;
 using CycloneDX.Interfaces;
+using static System.Formats.Asn1.AsnWriter;
+using System.Xml.Linq;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleToAttribute("CycloneDX.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleToAttribute("CycloneDX.IntegrationTests")]
@@ -286,6 +288,20 @@ namespace CycloneDX
             var packageToComponent = new Dictionary<NugetPackage, Component>();
             try
             {
+                foreach (var version in packages.TargetFrameworksCollection)
+                {
+                    var component = new Component
+                    {
+                        Name = ".NET Framework",
+                        Version = version,
+                        Purl = Utils.GeneratePackageUrl(".NETFramework", version),
+                        Type = Component.Classification.Framework
+                    };
+
+                    component.BomRef = component.Purl;
+                    components.Add(component);
+                }
+
                 var bomRefLookup = new Dictionary<(string, string), string>();
                 foreach (var package in packages.PackageCollection)
                 {
