@@ -75,22 +75,24 @@ namespace CycloneDX.Services
             }
 
             XmlNamespaceManager nsmgr = new XmlNamespaceManager(xmldoc.NameTable);
-            nsmgr.AddNamespace("msbuild", GetProjectFileNamespace(xmldoc));
+            var Namespace = GetProjectFileNamespace(xmldoc);
+            if (Namespace != null) nsmgr.AddNamespace("msbuild", Namespace);
+            var NS = Namespace == null ? "" : "msbuild:";
 
-            XmlElement testSdkReference = xmldoc.SelectSingleNode("/msbuild:Project/msbuild:ItemGroup/msbuild:PackageReference[@Include='Microsoft.NET.Test.Sdk']", nsmgr) as XmlElement;
+            XmlElement testSdkReference = xmldoc.SelectSingleNode($"/{NS}Project/{NS}ItemGroup/{NS}PackageReference[@Include='Microsoft.NET.Test.Sdk']", nsmgr) as XmlElement;
             if (testSdkReference != null)
             {
                 return true;
             }
             
-            XmlElement testProjectPropertyGroup = xmldoc.SelectSingleNode("/msbuild:Project/msbuild:PropertyGroup[msbuild:IsTestProject='true']", nsmgr) as XmlElement;
+            XmlElement testProjectPropertyGroup = xmldoc.SelectSingleNode($"/{NS}Project/{NS}PropertyGroup[{NS}IsTestProject='true']", nsmgr) as XmlElement;
             return testProjectPropertyGroup != null;
         }
 
         protected static string GetProjectFileNamespace(XmlDocument xmldoc)
         {
             if (xmldoc.DocumentElement.HasAttribute("xmlns")) return xmldoc.DocumentElement.Attributes["xmlns"].Value;
-            return "http://schemas.microsoft.com/developer/msbuild/2003";
+            return null;
         }
 
         public static HashSet<string> GetTargetFrameworks(string projectFilePath)
@@ -106,14 +108,16 @@ namespace CycloneDX.Services
             }
 
             XmlNamespaceManager nsmgr = new XmlNamespaceManager(xmldoc.NameTable);
-            nsmgr.AddNamespace("msbuild", GetProjectFileNamespace(xmldoc));
+            var Namespace = GetProjectFileNamespace(xmldoc);
+            if (Namespace != null) nsmgr.AddNamespace("msbuild", Namespace);
+            var NS = Namespace == null ? "" : "msbuild:";
             var RetVal = new HashSet<string>();
 
-            foreach (XmlNode node in xmldoc.SelectNodes("/msbuild:Project/msbuild:ItemGroup/msbuild:Reference/msbuild:RequiredTargetFramework", nsmgr))
+            foreach (XmlNode node in xmldoc.SelectNodes($"/{NS}Project/{NS}ItemGroup/{NS}Reference/{NS}RequiredTargetFramework", nsmgr))
             {
                 RetVal.Add(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"));
             }
-            foreach (XmlNode node in xmldoc.SelectNodes("/msbuild:Project/msbuild:PropertyGroup/msbuild:TargetFrameworkVersion", nsmgr))
+            foreach (XmlNode node in xmldoc.SelectNodes($"/{NS}Project/{NS}PropertyGroup/{NS}TargetFrameworkVersion", nsmgr))
             {
                 RetVal.Add(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"));
             }
