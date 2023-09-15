@@ -20,6 +20,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using NuGet.Packaging;
 
 namespace CycloneDX.Models
 {
@@ -41,9 +42,39 @@ namespace CycloneDX.Models
             }
         }
 
+        protected void Allocate(NugetPackage other)
+        {
+            if (!Packages.ContainsKey(other)) Packages[other] = new HashSet<string>();
+            else Merge(Packages.Keys.FirstOrDefault(k => k.Equals(other)), other);
+        }
+
+        public NugetPackage Merge(NugetPackage previous, NugetPackage other)
+        {
+            // Ensure packages which were discovered later are reflected as direct references
+            if (other.IsDirectReference) previous.IsDirectReference = true;
+            // Ensure that packages which are not always dev dependencies are marked non-dev
+            if (!other.IsDevDependency) previous.IsDevDependency = false;
+
+            // Merge the dependencies
+            if (other.Dependencies != null)
+            {
+                if (previous.Dependencies == null) previous.Dependencies = other.Dependencies;
+                else
+                {
+                    foreach (var name in other.Dependencies.Keys)
+                    {
+                        if (!previous.Dependencies.ContainsKey(name)) previous.Dependencies[name] = new HashSet<string>();
+                        previous.Dependencies[name].UnionWith(other.Dependencies[name]);
+                    }
+                }
+            }
+
+            return previous;
+        }
+
         public void Add(NugetPackage package, string sourceFile)
         {
-            if (!Packages.ContainsKey(package)) Packages[package] = new HashSet<string>();
+            Allocate(package);
             if (sourceFile != null) Packages[package].Add(sourceFile);
         }
 
@@ -80,31 +111,28 @@ namespace CycloneDX.Models
         {
             foreach (var other in packages.Packages.Keys)
             {
-                if (!Packages.ContainsKey(other)) Packages[other] = new HashSet<string>();
-                else if (other.IsDirectReference)
-                {
-                    // Ensure packages which were discovered later are reflected as direct references
-                    Packages.Keys.FirstOrDefault(k => k.Equals(other)).IsDirectReference = true;
-                }
-                Packages[other].Union(packages.Packages[other]);
+                Allocate(other);
+                Packages[other].UnionWith(packages.Packages[other]);
                 if (sourceFile != null) Packages[other].Add(sourceFile);
             }
 
             foreach (var other in packages.TargetFrameworks.Keys)
             {
                 if (!TargetFrameworks.ContainsKey(other)) TargetFrameworks[other] = new HashSet<string>();
-                TargetFrameworks[other].Union(packages.TargetFrameworks[other]);
+                TargetFrameworks[other].UnionWith(packages.TargetFrameworks[other]);
                 if (sourceFile != null) TargetFrameworks[other].Add(sourceFile);
             }
         }
 
         public void AddTargetFrameworks(HashSet<string> targetFrameworks, string sourceFile)
         {
-            foreach (var targetFrameworkVersion in targetFrameworks)
-            {
-                if (!TargetFrameworks.ContainsKey(targetFrameworkVersion)) TargetFrameworks[targetFrameworkVersion] = new HashSet<string>();
-                if (sourceFile != null) TargetFrameworks[targetFrameworkVersion].Add(sourceFile);
-            }
+            foreach (var targetFrameworkVersion in targetFrameworks) AddTargetFramework(targetFrameworkVersion, sourceFile);
+        }
+
+        public void AddTargetFramework(string targetFrameworkVersion, string sourceFile)
+        {
+            if (!TargetFrameworks.ContainsKey(targetFrameworkVersion)) TargetFrameworks[targetFrameworkVersion] = new HashSet<string>();
+            if (sourceFile != null) TargetFrameworks[targetFrameworkVersion].Add(sourceFile);
         }
     }
 }

@@ -24,5 +24,6 @@ namespace CycloneDX.Interfaces
     {
         Task<Component> GetComponentAsync(string name, string version, Component.ComponentScope? scope);
         Task<Component> GetComponentAsync(NugetPackage nugetPackage);
+        Component SetupComponent(string name, string version, Component.ComponentScope? scope);
     }
 }

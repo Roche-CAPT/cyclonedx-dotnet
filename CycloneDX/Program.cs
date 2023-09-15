@@ -30,6 +30,8 @@ using System.Linq;
 using CycloneDX.Interfaces;
 using static System.Formats.Asn1.AsnWriter;
 using System.Xml.Linq;
+using System.Runtime.Intrinsics.Arm;
+using Json.Schema;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleToAttribute("CycloneDX.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleToAttribute("CycloneDX.IntegrationTests")]
@@ -292,9 +294,8 @@ namespace CycloneDX
                 {
                     var component = new Component
                     {
-                        Name = ".NET Framework",
+                        Name = "Microsoft .NET Framework",
                         Version = version,
-                        Purl = Utils.GeneratePackageUrl(".NETFramework", version),
                         Type = Component.Classification.Framework
                     };
 
@@ -305,23 +306,28 @@ namespace CycloneDX
                 var bomRefLookup = new Dictionary<(string, string), string>();
                 foreach (var package in packages.PackageCollection)
                 {
+                    Component component = null;
                     try
                     {
-                        var component = await nugetService.GetComponentAsync(package).ConfigureAwait(false);
-                        if (component != null)
-                        {
-                            if (component.Scope != Component.ComponentScope.Excluded || !excludeDev)
-                            {
-                                components.Add(component);
-                            }
-                            packageToComponent[package] = component;
-                            bomRefLookup[(component.Name.ToLower(CultureInfo.InvariantCulture), (component.Version.ToLower(CultureInfo.InvariantCulture)))] = component.BomRef;
-                        }
+                        component = await nugetService.GetComponentAsync(package).ConfigureAwait(false);
                     }
                     catch (Exception exception)
                     {
-                        throw new Exception($"Failed to convert package {package.Name} {package.Version} into a component.  Package is used in {string.Join(", ", packages.PackageSources(package))}.", exception);
+                        Console.Error.WriteLine($"Failed to convert nuget package {package.Name} {package.Version} into a CycloneDX component: {exception}");
                     }
+
+                    if (component == null)
+                    {
+                        Console.Error.WriteLine($"Generating un-annotated component for nuget package {package.Name} {package.Version}.  Package is used in {string.Join(", ", packages.PackageSources(package))}");
+                        component = nugetService.SetupComponent(package.Name, package.Version, package.Scope);
+                    }
+
+                    if (component.Scope != Component.ComponentScope.Excluded || !excludeDev)
+                    {
+                        components.Add(component);
+                    }
+                    packageToComponent[package] = component;
+                    bomRefLookup[(component.Name.ToLower(CultureInfo.InvariantCulture), (component.Version.ToLower(CultureInfo.InvariantCulture)))] = component.BomRef;
                 }
                 // now that we have all the bom ref lookups we need to enumerate all the dependencies
                 foreach (var package in packages.PackageCollection)
@@ -335,27 +341,30 @@ namespace CycloneDX
                     {
                         foreach (var dep in package.Dependencies)
                         {
-                            var lookupKey = (dep.Key.ToLower(CultureInfo.InvariantCulture), dep.Value.ToLower(CultureInfo.InvariantCulture));
-                            if (!bomRefLookup.ContainsKey(lookupKey))
+                            foreach (var version in dep.Value)
                             {
-                                var packageNameMatch = bomRefLookup.Where(x => x.Key.Item1 == dep.Key.ToLower(CultureInfo.InvariantCulture)).ToList();
-                                if (packageNameMatch.Count == 1)
+                                var lookupKey = (dep.Key.ToLower(CultureInfo.InvariantCulture), version.ToLower(CultureInfo.InvariantCulture));
+                                if (!bomRefLookup.ContainsKey(lookupKey))
                                 {
-                                    lookupKey = packageNameMatch.First().Key;
+                                    var packageNameMatch = bomRefLookup.Where(x => x.Key.Item1 == dep.Key.ToLower(CultureInfo.InvariantCulture)).ToList();
+                                    if (packageNameMatch.Count == 1)
+                                    {
+                                        lookupKey = packageNameMatch.First().Key;
+                                    }
+                                    else
+                                    {
+                                        Console.Error.WriteLine($"Unable to locate valid bom ref for {dep.Key} {version}");
+                                        return (int)ExitCode.UnableToLocateDependencyBomRef;
+                                    }
                                 }
-                                else
-                                {
-                                    Console.Error.WriteLine($"Unable to locate valid bom ref for {dep.Key} {dep.Value}");
-                                    return (int)ExitCode.UnableToLocateDependencyBomRef;
-                                }
-                            }
 
-                            var bomRef = bomRefLookup[lookupKey];
-                            transitiveDependencies.Add(bomRef);
-                            packageDependencies.Dependencies.Add(new Dependency
-                            {
-                                Ref = bomRef
-                            });
+                                var bomRef = bomRefLookup[lookupKey];
+                                transitiveDependencies.Add(bomRef);
+                                packageDependencies.Dependencies.Add(new Dependency
+                                {
+                                    Ref = bomRef
+                                });
+                            }
                         }
                     }
                     dependencies.Add(packageDependencies);

@@ -209,7 +209,8 @@ namespace CycloneDX.Services
             if (githubResponse.IsSuccessStatusCode)
             {
                 // License found, extract data
-                return JsonSerializer.Deserialize<GithubLicenseRoot>(await githubResponse.Content.ReadAsStringAsync().ConfigureAwait(false));
+                var text = await githubResponse.Content.ReadAsStringAsync().ConfigureAwait(false);
+                return JsonSerializer.Deserialize<GithubLicenseRoot>(text);
             }
             else if (githubResponse.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {

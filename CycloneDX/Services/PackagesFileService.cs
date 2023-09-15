@@ -19,6 +19,7 @@ using System.Collections.Generic;
 using System.Xml;
 using System.IO;
 using System.IO.Abstractions;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CycloneDX.Interfaces;
 using CycloneDX.Models;
@@ -28,6 +29,8 @@ namespace CycloneDX.Services
 {
     public class PackagesFileService : IPackagesFileService
     {
+        private static readonly Regex REGEX = new Regex(@"^net(\d)(\d)(\d)?$");
+
         private XmlReaderSettings _xmlReaderSettings = new XmlReaderSettings 
         {
             Async = true
@@ -63,6 +66,15 @@ namespace CycloneDX.Services
                                 Name = reader["id"],
                                 Version = reader["version"],
                             }, packagesFilePath);
+
+                            var targetFrameworkVersion = reader["targetFramework"];
+                            if (targetFrameworkVersion != null)
+                            {
+                                var match = REGEX.Match(targetFrameworkVersion);
+                                var version = match.Success ? $"{match.Groups[1].Value}.{match.Groups[2].Value}{(String.IsNullOrEmpty(match.Groups[3].Value) ? "" : $".{match.Groups[3].Value}")}" : targetFrameworkVersion;
+
+                                packages.AddTargetFramework(version, packagesFilePath);
+                            }
                         }
                     }
                 }

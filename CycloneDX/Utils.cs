@@ -26,9 +26,8 @@ namespace CycloneDX
          * Creates a PackageURL from the specified package name and version. 
          */
         public static string GeneratePackageUrl(string packageName, string packageVersion) {
-            if (packageName == null || packageVersion == null) {
-                return null;
-            }
+            if (string.IsNullOrWhiteSpace(packageName)) return null;
+            if (string.IsNullOrWhiteSpace(packageVersion)) return $"pkg:nuget/{packageName}";
             return $"pkg:nuget/{packageName}@{packageVersion}";
         }
         public static bool IsSupportedProjectType(string filename) {

@@ -28,6 +28,7 @@ using NuGet.LibraryModel;
 using NuGet.ProjectModel;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
+using System.Linq;
 
 namespace CycloneDX.Tests
 {
@@ -46,22 +47,22 @@ namespace CycloneDX.Tests
                             {
                                 Name = "Package1",
                                 Version = "1.5.0",
-                                Dependencies = new Dictionary<string, string>
+                                Dependencies = new Dictionary<string, HashSet<string>>
                                 {
-                                    { "Package2", "[4.5, )" },
+                                    { "Package2", new HashSet<string>{ "[4.5, )" } },
                                 },
                             },
                             new NugetPackage
                             {
                                 Name = "Package2",
                                 Version = "4.5.1",
-                                Dependencies = new Dictionary<string, string>(),
+                                Dependencies = new Dictionary<string, HashSet<string>>(),
                             },
                             new NugetPackage
                             {
                                 Name = "Package3",
                                 Version = "1.0.0",
-                                Dependencies = new Dictionary<string, string>(),
+                                Dependencies = new Dictionary<string, HashSet<string>>(),
                                 IsDevDependency = true
                             }
                         })
@@ -240,7 +241,7 @@ namespace CycloneDX.Tests
                         dep =>
                         {
                             Assert.Equal(@"Package2", dep.Key);
-                            Assert.Equal(@"4.5.1", dep.Value);
+                            Assert.Equal(@"4.5.1", dep.Value.First());
                         });
                 },
                 item =>
@@ -274,9 +275,9 @@ namespace CycloneDX.Tests
                             {
                                 Name = "Package1",
                                 Version = "1.5.0",
-                                Dependencies = new Dictionary<string, string>
+                                Dependencies = new Dictionary<string, HashSet<string>>
                                 {
-                                    { "Package2", "[4.5, )" },
+                                    { "Package2", new HashSet<string>{ "[4.5, )" } },
                                 },
                             }
                         })
@@ -391,7 +392,7 @@ namespace CycloneDX.Tests
                         dep =>
                         {
                             Assert.Equal(@"Package2", dep.Key);
-                            Assert.Equal(@"[4.5.0, )", dep.Value);
+                            Assert.Equal(@"[4.5.0, )", dep.Value.First());
                         });
                 });
         }

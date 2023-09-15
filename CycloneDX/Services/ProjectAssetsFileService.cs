@@ -63,7 +63,7 @@ namespace CycloneDX.Services
                             Name = library.Name,
                             Version = library.Version.ToNormalizedString(),
                             Scope = Component.ComponentScope.Required,
-                            Dependencies = new Dictionary<string, string>(),
+                            Dependencies = new Dictionary<string, HashSet<string>>(),
                             IsDevDependency = SetIsDevDependency(libs),
                             IsDirectReference = SetIsDirectReference(libs)
                         };
@@ -79,7 +79,7 @@ namespace CycloneDX.Services
                         // include direct dependencies
                         foreach (var dep in library.Dependencies)
                         {
-                            package.Dependencies.Add(dep.Id, dep.VersionRange?.ToNormalizedString());
+                            package.AddDependency(dep.Id, dep.VersionRange?.ToNormalizedString());
                         }
                         runtimePackages.Add(package, projectAssetsFilePath);
                     }
@@ -111,18 +111,21 @@ namespace CycloneDX.Services
             {
                 foreach (var dependency in runtimePackage.Dependencies.ToList())
                 {
-                    if (!NuGetVersion.TryParse(dependency.Value, out _) && VersionRange.TryParse(dependency.Value, out VersionRange versionRange))
+                    foreach (var version in dependency.Value.ToList())
                     {
-                        var normalizedDependencyKey = dependency.Key.ToLowerInvariant();
-                        var package = runtimePackagesLookup[normalizedDependencyKey].FirstOrDefault(pkg => versionRange.Satisfies(NuGetVersion.Parse(pkg.Version)));
-                        if (package != default)
+                        if (!NuGetVersion.TryParse(version, out _) && VersionRange.TryParse(version, out VersionRange versionRange))
                         {
-                            runtimePackage.Dependencies[dependency.Key] = package.Version;
-                        }
-                        else
-                        {
-                            // This should not happen, since all dependencies are resolved to a specific version.
-                            Console.Error.WriteLine($"Dependency ({dependency.Key}) with version range ({dependency.Value}) did not resolve to a specific version.");
+                            var normalizedDependencyKey = dependency.Key.ToLowerInvariant();
+                            var package = runtimePackagesLookup[normalizedDependencyKey].FirstOrDefault(pkg => versionRange.Satisfies(NuGetVersion.Parse(pkg.Version)));
+                            if (package != default)
+                            {
+                                runtimePackage.ResolveDependency(dependency.Key, version, package.Version);
+                            }
+                            else
+                            {
+                                // This should not happen, since all dependencies are resolved to a specific version.
+                                Console.Error.WriteLine($"Dependency ({dependency.Key}) with version range ({version}) did not resolve to a specific version.");
+                            }
                         }
                     }
                 }

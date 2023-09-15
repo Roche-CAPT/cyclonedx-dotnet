@@ -17,6 +17,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Xml;
 using System.IO;
@@ -26,6 +27,7 @@ using CycloneDX.Interfaces;
 using CycloneDX.Models;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using NuGet.LibraryModel;
 
 namespace CycloneDX.Services
 {
@@ -95,7 +97,7 @@ namespace CycloneDX.Services
             return null;
         }
 
-        public static HashSet<string> GetTargetFrameworks(string projectFilePath)
+        public void ParseProject(string projectFilePath, NugetPackages packages)
         {
             XmlDocument xmldoc = new XmlDocument();
             try
@@ -104,24 +106,74 @@ namespace CycloneDX.Services
             }
             catch (DirectoryNotFoundException /*ex*/)
             {
-                return new HashSet<string>();
+                // can only happen while testing (because it will be checked before this method is called)
+                return;
             }
+
+            Console.WriteLine($"  Found \"{projectFilePath}\". Will attempt to process");
 
             XmlNamespaceManager nsmgr = new XmlNamespaceManager(xmldoc.NameTable);
             var Namespace = GetProjectFileNamespace(xmldoc);
             if (Namespace != null) nsmgr.AddNamespace("msbuild", Namespace);
             var NS = Namespace == null ? "" : "msbuild:";
-            var RetVal = new HashSet<string>();
 
-            foreach (XmlNode node in xmldoc.SelectNodes($"/{NS}Project/{NS}ItemGroup/{NS}Reference/{NS}RequiredTargetFramework", nsmgr))
+            // Parse the references
+            foreach (XmlNode node in xmldoc.SelectNodes($"/{NS}Project/{NS}ItemGroup/{NS}Reference[@Include]", nsmgr))
             {
-                RetVal.Add(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"));
+                var include = node.Attributes["Include"].InnerText;
+                var tokens = include.Split(',');
+                var parsed = new Dictionary<string, string>();
+                for (int i = 1; i < tokens.Length; i++)
+                {
+                    var token = tokens[i];
+                    var colon = token.IndexOf('=');
+                    if (colon >= 0)
+                    {
+                        var key = token.Substring(0, colon).Trim();
+                        var value = token.Substring(colon + 1).Trim();
+                        parsed.Add(key, value);
+                    }
+                }
+
+                string version = null;
+                if (parsed.ContainsKey("Version")) version = parsed["Version"];
+                else
+                {
+                    foreach (XmlNode hintPath in node.SelectNodes($"{NS}HintPath", nsmgr))
+                    {
+                        var target = _fileSystem.Path.Combine(Path.GetDirectoryName(projectFilePath), hintPath.InnerText);
+                        if (_fileSystem.File.Exists(target))
+                        {
+                            var fileVersionInfo = FileVersionInfo.GetVersionInfo(target);
+                            version = $"{fileVersionInfo.FileMajorPart}.{fileVersionInfo.FileMinorPart}{(fileVersionInfo.FileBuildPart == 0 ? "" : $".{fileVersionInfo.FileBuildPart}")}";
+                            break;
+                        }
+                    }
+
+                    if (version == null) version = "";
+                }
+
+                var package = new NugetPackage
+                {
+                    Name = tokens[0],
+                    Version = version,
+                    Scope = Component.ComponentScope.Required,
+                    Dependencies = new Dictionary<string, HashSet<string>>()
+                };
+                // If we already got this dependency (with the prefix version) from another more reliable source, then augment the set of source files for it
+                var matches = packages.PackageCollection.Where(p => p.Name.Equals(package.Name) && (String.IsNullOrEmpty(package.Version) || package.Version.StartsWith(p.Version)));
+                if (matches.Any())
+                {
+                    foreach (var match in matches) packages.Add(packages.Merge(match, package), projectFilePath);
+                }
+                else packages.Add(package, projectFilePath);
             }
+
+            // Parse the target frameworks
             foreach (XmlNode node in xmldoc.SelectNodes($"/{NS}Project/{NS}PropertyGroup/{NS}TargetFrameworkVersion", nsmgr))
             {
-                RetVal.Add(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"));
+                packages.AddTargetFramework(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"), projectFilePath);
             }
-            return RetVal;
         }
 
         static internal String GetProjectProperty(string projectFilePath, string baseIntermediateOutputPath)
@@ -179,29 +231,31 @@ namespace CycloneDX.Services
                 }
             }
 
-            var assetsFilename = _fileSystem.Path.Combine(GetProjectProperty(projectFilePath, baseIntermediateOutputPath), "project.assets.json");
-            if (!File.Exists(assetsFilename))
+            var packages = new NugetPackages();
+
+            // look for a project.assets.json
             {
-                Console.WriteLine($"File not found: \"{assetsFilename}\", \"{projectFilePath}\" ");
+                var assetsFilename = _fileSystem.Path.Combine(GetProjectProperty(projectFilePath, baseIntermediateOutputPath), "project.assets.json");
+                if (_fileSystem.File.Exists(assetsFilename))
+                {
+                    Console.WriteLine($"  Found \"{assetsFilename}\". Will attempt to process");
+                    packages.Add(_projectAssetsFileService.GetNugetPackages(projectFilePath, assetsFilename, isTestProject, excludeDev), null);
+                }
             }
-            var packages = _projectAssetsFileService.GetNugetPackages(projectFilePath, assetsFilename, isTestProject, excludeDev);
 
-
-            // if there are no project file package references look for a packages.config
-            if (packages.IsEmpty)
+            // look for a packages.config
             {
-                Console.WriteLine("  No packages found");
                 var directoryPath = _fileSystem.Path.GetDirectoryName(projectFilePath);
                 var packagesPath = _fileSystem.Path.Combine(directoryPath, "packages.config");
                 if (_fileSystem.File.Exists(packagesPath))
                 {
                     Console.WriteLine("  Found packages.config. Will attempt to process");
-                    packages = await _packagesFileService.GetNugetPackagesAsync(packagesPath).ConfigureAwait(false);
+                    packages.Add(await _packagesFileService.GetNugetPackagesAsync(packagesPath).ConfigureAwait(false), packagesPath);
                 }
             }
 
-            // Add framework versions
-            packages.AddTargetFrameworks(GetTargetFrameworks(projectFilePath), projectFilePath);
+            // Add framework versions & references from the project file
+            ParseProject(projectFilePath, packages);
 
             return packages;
         }

@@ -29,7 +29,19 @@ namespace CycloneDX.Models
         public bool IsDirectReference { get; set; }
         public bool IsDevDependency { get; set; }
         public Component.ComponentScope? Scope { get; set; }
-        public Dictionary<string, string> Dependencies { get; set; } //key: name ~ value: version
+        public Dictionary<string, HashSet<string>> Dependencies { get; set; } //key: name ~ value: versions
+
+        public void AddDependency(string name, string version)
+        {
+            if (!Dependencies.ContainsKey(name)) Dependencies[name] = new HashSet<string>();
+            Dependencies[name].Add(version);
+        }
+
+        public void ResolveDependency(string name, string oldVersion, string newVersion)
+        {
+            Dependencies[name].Remove(oldVersion);
+            Dependencies[name].Add(newVersion);
+        }
 
         public override bool Equals(object obj)
         {

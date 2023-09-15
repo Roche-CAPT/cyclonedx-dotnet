@@ -149,7 +149,7 @@ namespace CycloneDX.Services
             }
         }
 
-        private Component SetupComponent(string name, string version, Component.ComponentScope? scope)
+        public Component SetupComponent(string name, string version, Component.ComponentScope? scope)
         {
             var component = new Component
             {
@@ -239,41 +239,47 @@ namespace CycloneDX.Services
                     }
                 }
 
-                if (license != null)
-                {
-                    component.Licenses = new List<LicenseChoice> { new LicenseChoice { License = license } };
-                }
+                if (license != null) component.Licenses = new List<LicenseChoice> { new LicenseChoice { License = license } };
+                else if (!string.IsNullOrEmpty(licenseUrl)) component.Licenses = new List<LicenseChoice> { new LicenseChoice { License = new License { Url = licenseUrl } } };
             }
 
-            var projectUrl = nuspecModel.nuspecReader.GetProjectUrl();
-            if (!string.IsNullOrEmpty(projectUrl))
-            {
-                var externalReference = new ExternalReference
-                {
-                    Type = ExternalReference.ExternalReferenceType.Website,
-                    Url = projectUrl
-                };
-                component.ExternalReferences = new List<ExternalReference> { externalReference };
-            }
 
-            // Source: https://docs.microsoft.com/de-de/nuget/reference/nuspec#repository
-            var repoMeta = nuspecModel.nuspecReader.GetRepositoryMetadata();
-            var vcsUrl = repoMeta?.Url;
-            if (!string.IsNullOrEmpty(vcsUrl))
             {
-                var externalReference = new ExternalReference
+                component.ExternalReferences = new List<ExternalReference>();
+
+                var licenseUrl = nuspecModel.nuspecReader.GetLicenseUrl();
+                if (!string.IsNullOrEmpty(licenseUrl))
                 {
-                    Type = ExternalReference.ExternalReferenceType.Vcs,
-                    Url = vcsUrl
-                };
-                if (null == component.ExternalReferences)
-                {
-                    component.ExternalReferences = new List<ExternalReference> { externalReference };
+                    component.ExternalReferences.Add(new ExternalReference
+                    {
+                        Type = ExternalReference.ExternalReferenceType.License,
+                        Url = licenseUrl
+                    });
                 }
-                else
+
+                var projectUrl = nuspecModel.nuspecReader.GetProjectUrl();
+                if (!string.IsNullOrEmpty(projectUrl))
                 {
-                    component.ExternalReferences.Add(externalReference);
+                    component.ExternalReferences.Add(new ExternalReference
+                    {
+                        Type = ExternalReference.ExternalReferenceType.Website,
+                        Url = projectUrl
+                    });
                 }
+
+                // Source: https://docs.microsoft.com/de-de/nuget/reference/nuspec#repository
+                var repoMeta = nuspecModel.nuspecReader.GetRepositoryMetadata();
+                var vcsUrl = repoMeta?.Url;
+                if (!string.IsNullOrEmpty(vcsUrl))
+                {
+                    component.ExternalReferences.Add(new ExternalReference
+                    {
+                        Type = ExternalReference.ExternalReferenceType.Vcs,
+                        Url = vcsUrl
+                    });
+                }
+
+                if (!component.ExternalReferences.Any()) component.ExternalReferences = null;
             }
 
             return component;
