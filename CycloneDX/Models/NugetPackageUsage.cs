@@ -26,7 +26,7 @@ namespace CycloneDX.Models
     [SuppressMessage("Microsoft.Design", "CA1036:OverrideMethodsOnComparableTypes")]
     public class NugetPackageUsage
     {
-        public Dictionary<string, ISet<string>> SourceHints { get; set; } //key: source file ~ value: hint paths
+        public Dictionary<string, ISet<string>> SourceHints { get; set; } = new Dictionary<string, ISet<string>>(); //key: source file ~ value: hint paths
 
         public void UnionWith(NugetPackageUsage other)
         {
@@ -38,6 +38,7 @@ namespace CycloneDX.Models
 
         public void Add(string sourceFile, ISet<string> hints)
         {
+            if (hints == null) hints = new HashSet<string>();
             if (SourceHints.ContainsKey(sourceFile)) SourceHints[sourceFile] = SourceHints[sourceFile].Union(hints).ToHashSet();
             else SourceHints[sourceFile] = hints;
         }

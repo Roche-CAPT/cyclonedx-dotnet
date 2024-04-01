@@ -91,6 +91,11 @@ namespace CycloneDX.Models
             return Packages[package].SourceHints.Keys;
         }
 
+        public NugetPackageUsage PackageUsage(NugetPackage package)
+        {
+            return Packages[package];
+        }
+
         public ICollection<NugetPackage> PackageCollection
         {
             get
@@ -114,14 +119,14 @@ namespace CycloneDX.Models
             {
                 Allocate(other);
                 Packages[other].UnionWith(packages.Packages[other]);
-                if (sourceFile != null) Packages[other].SourceHints.Add(sourceFile, hints);
+                if (sourceFile != null) Packages[other].Add(sourceFile, hints);
             }
 
             foreach (var other in packages.TargetFrameworks.Keys)
             {
                 if (!TargetFrameworks.ContainsKey(other)) TargetFrameworks[other] = new NugetPackageUsage();
                 TargetFrameworks[other].UnionWith(packages.TargetFrameworks[other]);
-                if (sourceFile != null) TargetFrameworks[other].SourceHints.Add(sourceFile, hints);
+                if (sourceFile != null) TargetFrameworks[other].Add(sourceFile, hints);
             }
         }
 

@@ -62,7 +62,6 @@ namespace CycloneDX.Services
             _projectAssetsFileService = projectAssetsFileService;
         }
 
-
         public static bool IsTestProject(string projectFilePath)
         {
             XmlDocument xmldoc = new XmlDocument();
@@ -153,6 +152,12 @@ namespace CycloneDX.Services
                     if (version == null) version = "";
                 }
 
+                var hints = new HashSet<string>();
+                foreach (XmlNode hintPath in node.SelectNodes($"{NS}HintPath", nsmgr))
+                {
+                    hints.Add(hintPath.InnerText);
+                }
+
                 var package = new NugetPackage
                 {
                     Name = tokens[0],
@@ -164,9 +169,9 @@ namespace CycloneDX.Services
                 var matches = packages.PackageCollection.Where(p => p.Name.Equals(package.Name) && (String.IsNullOrEmpty(package.Version) || package.Version.StartsWith(p.Version)));
                 if (matches.Any())
                 {
-                    foreach (var match in matches) packages.Add(packages.Merge(match, package), projectFilePath, null);
+                    foreach (var match in matches) packages.Add(packages.Merge(match, package), projectFilePath, hints);
                 }
-                else packages.Add(package, projectFilePath, null);
+                else packages.Add(package, projectFilePath, hints);
             }
 
             // Parse the target frameworks

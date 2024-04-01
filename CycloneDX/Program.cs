@@ -326,6 +326,28 @@ namespace CycloneDX
                     {
                         components.Add(component);
                     }
+
+                    {
+                        string directory = new DirectoryInfo(Environment.CurrentDirectory).FullName;
+                        var usage = packages.PackageUsage(package);
+                        foreach (KeyValuePair<string, ISet<string>> entry in usage.SourceHints)
+                        {
+                            if (!entry.Value.Any()) continue;
+
+                            string file = new FileInfo(entry.Key).FullName;
+                            var source = file.StartsWith(directory) ? file.Substring(directory.Length + 1) : file;
+
+                            foreach (string hint in entry.Value)
+                            {
+                                var property = new Property();
+                                property.Name = "capt:dotnet_source_hint";
+                                property.Value = source + ";" + hint;
+                                if (component.Properties == null) component.Properties = new List<Property>();
+                                component.Properties.Add(property);
+                            }
+                        }
+                    }
+
                     packageToComponent[package] = component;
                     bomRefLookup[(component.Name.ToLower(CultureInfo.InvariantCulture), (component.Version.ToLower(CultureInfo.InvariantCulture)))] = component.BomRef;
                 }
