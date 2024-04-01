@@ -113,7 +113,7 @@ namespace CycloneDX.Services
             {
                 Console.WriteLine();
                 var projectPackages = await _projectFileService.GetProjectNugetPackagesAsync(projectFilePath, baseIntermediateOutputPath, excludeTestProjects, excludeDev, framework, runtime).ConfigureAwait(false);
-                packages.Add(projectPackages, projectFilePath);
+                packages.Add(projectPackages, projectFilePath, null);
             }
 
             return packages;

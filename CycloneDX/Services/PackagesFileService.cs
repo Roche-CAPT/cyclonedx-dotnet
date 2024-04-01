@@ -65,7 +65,7 @@ namespace CycloneDX.Services
                             {
                                 Name = reader["id"],
                                 Version = reader["version"],
-                            }, packagesFilePath);
+                            }, packagesFilePath, null);
 
                             var targetFrameworkVersion = reader["targetFramework"];
                             if (targetFrameworkVersion != null)
@@ -95,7 +95,7 @@ namespace CycloneDX.Services
             foreach (var packageFile in packageFiles)
             {
                 var newPackages = await GetNugetPackagesAsync(packageFile).ConfigureAwait(false);
-                packages.Add(newPackages, null);
+                packages.Add(newPackages, null, null);
             }
 
             return packages;

@@ -81,12 +81,12 @@ namespace CycloneDX.Services
                         {
                             package.AddDependency(dep.Id, dep.VersionRange?.ToNormalizedString());
                         }
-                        runtimePackages.Add(package, projectAssetsFilePath);
+                        runtimePackages.Add(package, projectAssetsFilePath, null);
                     }
 
                     ResolveDependencyVersionRanges(runtimePackages);
 
-                    packages.Add(runtimePackages, null);
+                    packages.Add(runtimePackages, null, null);
                 }
             }
 

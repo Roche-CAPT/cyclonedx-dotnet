@@ -26,9 +26,9 @@ namespace CycloneDX.Models
 {
     public class NugetPackages
     {
-        protected Dictionary<NugetPackage, HashSet<string>> Packages { get; set; } = new Dictionary<NugetPackage, HashSet<string>>(); //key: package ~ value: sourcefiles
+        protected Dictionary<NugetPackage, NugetPackageUsage> Packages { get; set; } = new Dictionary<NugetPackage, NugetPackageUsage>(); //key: package ~ value: package usage
 
-        protected Dictionary<string, HashSet<string>> TargetFrameworks { get; set; } = new Dictionary<string, HashSet<string>>(); //key: version ~ value: sourcefiles
+        protected Dictionary<string, NugetPackageUsage> TargetFrameworks { get; set; } = new Dictionary<string, NugetPackageUsage>(); //key: framework version ~ value: packahge usage
 
         public NugetPackages()
         {
@@ -38,13 +38,13 @@ namespace CycloneDX.Models
         {
             foreach (var package in packages)
             {
-                Add(package, null);
+                Add(package, null, null);
             }
         }
 
         protected void Allocate(NugetPackage other)
         {
-            if (!Packages.ContainsKey(other)) Packages[other] = new HashSet<string>();
+            if (!Packages.ContainsKey(other)) Packages[other] = new NugetPackageUsage();
             else Merge(Packages.Keys.FirstOrDefault(k => k.Equals(other)), other);
         }
 
@@ -72,10 +72,10 @@ namespace CycloneDX.Models
             return previous;
         }
 
-        public void Add(NugetPackage package, string sourceFile)
+        public void Add(NugetPackage package, string sourceFile, ISet<string> hints)
         {
             Allocate(package);
-            if (sourceFile != null) Packages[package].Add(sourceFile);
+            if (sourceFile != null) Packages[package].Add(sourceFile, hints);
         }
 
         public bool IsEmpty
@@ -88,7 +88,7 @@ namespace CycloneDX.Models
 
         public ICollection<string> PackageSources(NugetPackage package)
         {
-            return Packages[package];
+            return Packages[package].SourceHints.Keys;
         }
 
         public ICollection<NugetPackage> PackageCollection
@@ -107,20 +107,21 @@ namespace CycloneDX.Models
             }
         }
 
-        public void Add(NugetPackages packages, string sourceFile)
+        public void Add(NugetPackages packages, string sourceFile, ISet<string> hints)
         {
+            if (hints == null) hints = new HashSet<string>();
             foreach (var other in packages.Packages.Keys)
             {
                 Allocate(other);
                 Packages[other].UnionWith(packages.Packages[other]);
-                if (sourceFile != null) Packages[other].Add(sourceFile);
+                if (sourceFile != null) Packages[other].SourceHints.Add(sourceFile, hints);
             }
 
             foreach (var other in packages.TargetFrameworks.Keys)
             {
-                if (!TargetFrameworks.ContainsKey(other)) TargetFrameworks[other] = new HashSet<string>();
+                if (!TargetFrameworks.ContainsKey(other)) TargetFrameworks[other] = new NugetPackageUsage();
                 TargetFrameworks[other].UnionWith(packages.TargetFrameworks[other]);
-                if (sourceFile != null) TargetFrameworks[other].Add(sourceFile);
+                if (sourceFile != null) TargetFrameworks[other].SourceHints.Add(sourceFile, hints);
             }
         }
 
@@ -131,8 +132,8 @@ namespace CycloneDX.Models
 
         public void AddTargetFramework(string targetFrameworkVersion, string sourceFile)
         {
-            if (!TargetFrameworks.ContainsKey(targetFrameworkVersion)) TargetFrameworks[targetFrameworkVersion] = new HashSet<string>();
-            if (sourceFile != null) TargetFrameworks[targetFrameworkVersion].Add(sourceFile);
+            if (!TargetFrameworks.ContainsKey(targetFrameworkVersion)) TargetFrameworks[targetFrameworkVersion] = new NugetPackageUsage();
+            if (sourceFile != null) TargetFrameworks[targetFrameworkVersion].Add(sourceFile, new HashSet<string>());
         }
     }
 }

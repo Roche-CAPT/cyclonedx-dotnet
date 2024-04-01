@@ -164,9 +164,9 @@ namespace CycloneDX.Services
                 var matches = packages.PackageCollection.Where(p => p.Name.Equals(package.Name) && (String.IsNullOrEmpty(package.Version) || package.Version.StartsWith(p.Version)));
                 if (matches.Any())
                 {
-                    foreach (var match in matches) packages.Add(packages.Merge(match, package), projectFilePath);
+                    foreach (var match in matches) packages.Add(packages.Merge(match, package), projectFilePath, null);
                 }
-                else packages.Add(package, projectFilePath);
+                else packages.Add(package, projectFilePath, null);
             }
 
             // Parse the target frameworks
@@ -239,7 +239,7 @@ namespace CycloneDX.Services
                 if (_fileSystem.File.Exists(assetsFilename))
                 {
                     Console.WriteLine($"  Found \"{assetsFilename}\". Will attempt to process");
-                    packages.Add(_projectAssetsFileService.GetNugetPackages(projectFilePath, assetsFilename, isTestProject, excludeDev), null);
+                    packages.Add(_projectAssetsFileService.GetNugetPackages(projectFilePath, assetsFilename, isTestProject, excludeDev), null, null);
                 }
             }
 
@@ -250,7 +250,7 @@ namespace CycloneDX.Services
                 if (_fileSystem.File.Exists(packagesPath))
                 {
                     Console.WriteLine("  Found packages.config. Will attempt to process");
-                    packages.Add(await _packagesFileService.GetNugetPackagesAsync(packagesPath).ConfigureAwait(false), packagesPath);
+                    packages.Add(await _packagesFileService.GetNugetPackagesAsync(packagesPath).ConfigureAwait(false), packagesPath, null);
                 }
             }
 
@@ -272,7 +272,7 @@ namespace CycloneDX.Services
             foreach (var project in projectReferences)
             {
                 var projectNugetPackages = await GetProjectNugetPackagesAsync(project, baseIntermediateOutputPath, excludeTestProjects, excludeDev, framework, runtime).ConfigureAwait(false);
-                nugetPackages.Add(projectNugetPackages, null);
+                nugetPackages.Add(projectNugetPackages, null, null);
 
             }
             return nugetPackages;
