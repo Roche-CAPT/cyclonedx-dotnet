@@ -296,11 +296,13 @@ namespace CycloneDX
                     {
                         Name = "Microsoft .NET Framework",
                         Version = version,
-                        Type = Component.Classification.Framework
+                        Type = Component.Classification.Framework,
+                        Purl = "pkg:generic/Microsoft/.NET Framework@" + version
                     };
 
                     component.BomRef = component.Purl;
                     components.Add(component);
+                    directDependencies.Dependencies.Add(new Dependency { Ref = component.BomRef });
                 }
 
                 var bomRefLookup = new Dictionary<(string, string), string>();
