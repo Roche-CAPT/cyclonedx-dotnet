@@ -42,10 +42,11 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="solutionFilePath"></param>
         /// <returns></returns>
-        public async Task<HashSet<string>> GetSolutionProjectReferencesAsync(string solutionFilePath)
+        public async Task<HashSet<string>> GetSolutionProjectReferencesAsync(string solutionFilePath, string excludeProjectRegex)
         {
             var solutionFolder = _fileSystem.Path.GetDirectoryName(solutionFilePath);
             var projects = new HashSet<string>();
+            var excludeRegex = excludeProjectRegex == null ? null : new Regex(excludeProjectRegex);
             using (var reader = _fileSystem.File.OpenText(solutionFilePath))
             {
                 string line;
@@ -61,6 +62,17 @@ namespace CycloneDX.Services
                     if (match.Success)
                     {
                         var relativeProjectPath = match.Groups[3].Value.Replace('\\', _fileSystem.Path.DirectorySeparatorChar);
+
+                        if (excludeRegex != null)
+                        {
+                            var excludeMatch = excludeRegex.Match(relativeProjectPath);
+                            if (excludeMatch.Success)
+                            {
+                                Console.WriteLine("    Excluding " + relativeProjectPath + " based on regex");
+                                continue;
+                            }
+                        }
+
                         var projectFile = _fileSystem.Path.GetFullPath(_fileSystem.Path.Combine(solutionFolder, relativeProjectPath));
                         if (Utils.IsSupportedProjectType(projectFile)) projects.Add(projectFile);
                     }
@@ -82,7 +94,7 @@ namespace CycloneDX.Services
         /// </summary>
         /// <param name="solutionFilePath"></param>
         /// <returns></returns>
-        public async Task<NugetPackages> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime)
+        public async Task<NugetPackages> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string excludeProjectRegex, string framework, string runtime)
         {
             if (!_fileSystem.File.Exists(solutionFilePath))
             {
@@ -96,7 +108,7 @@ namespace CycloneDX.Services
 
             var packages = new NugetPackages();
 
-            var projectPaths = await GetSolutionProjectReferencesAsync(solutionFilePath).ConfigureAwait(false);
+            var projectPaths = await GetSolutionProjectReferencesAsync(solutionFilePath, excludeProjectRegex).ConfigureAwait(false);
 
             if (projectPaths.Count == 0)
             {

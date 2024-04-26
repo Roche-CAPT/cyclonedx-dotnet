@@ -68,6 +68,9 @@ namespace CycloneDX
         [Option(Description = "Exclude test projects from the BOM", ShortName = "t", LongName = "exclude-test-projects")]
         bool excludetestprojects { get; }
 
+        [Option(Description = "Exclude project from a solution using a regex that matches the projects to exclude (e.g. Test/.*)", ShortName = "e", LongName = "exclude-regex")]
+        string excludeProjectRegex { get; }
+
         [Option(Description = "Alternative NuGet repository URLs to https://<yoururl>/nuget/<yourrepository>/v3/index.json (semicolon separated)", ShortName = "u", LongName = "urls")]
         string baseUrls { get; set; }
 
@@ -243,7 +246,7 @@ namespace CycloneDX
             {
                 if (SolutionOrProjectFile.ToLowerInvariant().EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
                 {
-                    packages = await solutionFileService.GetSolutionNugetPackages(fullSolutionOrProjectFilePath, baseIntermediateOutputPath, excludetestprojects, excludeDev, framework, runtime).ConfigureAwait(false);
+                    packages = await solutionFileService.GetSolutionNugetPackages(fullSolutionOrProjectFilePath, baseIntermediateOutputPath, excludetestprojects, excludeDev, excludeProjectRegex, framework, runtime).ConfigureAwait(false);
                     topLevelComponent.Name = fileSystem.Path.GetFileNameWithoutExtension(SolutionOrProjectFile);
                 }
                 else if (Utils.IsSupportedProjectType(SolutionOrProjectFile) && scanProjectReferences)
@@ -315,7 +318,7 @@ namespace CycloneDX
                     }
                     catch (Exception exception)
                     {
-                        Console.Error.WriteLine($"Failed to convert nuget package {package.Name} {package.Version} into a CycloneDX component: {exception}");
+                        Console.Error.WriteLine($"Failed to convert nuget package {package.Name} {package.Version} into a CycloneDX component: {exception.Message}");
                     }
 
                     if (component == null)

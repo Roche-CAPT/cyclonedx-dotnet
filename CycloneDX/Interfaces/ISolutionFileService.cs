@@ -23,7 +23,7 @@ namespace CycloneDX.Interfaces
 {
     public interface ISolutionFileService
     {
-        Task<HashSet<string>> GetSolutionProjectReferencesAsync(string solutionFilePath);
-        Task<NugetPackages> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string framework, string runtime);
+        Task<HashSet<string>> GetSolutionProjectReferencesAsync(string solutionFilePath, string excludeProjectRegex);
+        Task<NugetPackages> GetSolutionNugetPackages(string solutionFilePath, string baseIntermediateOutputPath, bool excludeTestProjects, bool excludeDev, string excludeProjectRegex, string framework, string runtime);
     }
 }
