@@ -300,7 +300,7 @@ namespace CycloneDX
                         Name = "Microsoft .NET Framework",
                         Version = version,
                         Type = Component.Classification.Framework,
-                        Purl = "pkg:generic/Microsoft/.NET Framework@" + version
+                        Purl = "pkg:generic/Microsoft/.NET%20Framework@" + version
                     };
 
                     component.BomRef = component.Purl;
