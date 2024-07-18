@@ -380,17 +380,21 @@ namespace CycloneDX
                                     }
                                     else
                                     {
-                                        Console.Error.WriteLine($"Unable to locate valid bom ref for {dep.Key} {version}");
-                                        return (int)ExitCode.UnableToLocateDependencyBomRef;
+                                        var sources = string.Join(", ", packages.PackageSources(package));
+                                        Console.Error.WriteLine($"Unable to locate valid bom ref for {dep.Key} {version}, which is used by {package.Name} {package.Version} in {sources}");
+                                        lookupKey = (null, null);
+                                        //return (int)ExitCode.UnableToLocateDependencyBomRef;
                                     }
                                 }
 
-                                var bomRef = bomRefLookup[lookupKey];
-                                transitiveDependencies.Add(bomRef);
-                                packageDependencies.Dependencies.Add(new Dependency
-                                {
-                                    Ref = bomRef
-                                });
+                                if (lookupKey != (null, null)) {
+                                    var bomRef = bomRefLookup[lookupKey];
+                                    transitiveDependencies.Add(bomRef);
+                                    packageDependencies.Dependencies.Add(new Dependency
+                                    {
+                                        Ref = bomRef
+                                    });
+                                }
                             }
                         }
                     }

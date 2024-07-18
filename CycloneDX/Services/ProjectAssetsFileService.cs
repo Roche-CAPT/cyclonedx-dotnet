@@ -84,7 +84,7 @@ namespace CycloneDX.Services
                         runtimePackages.Add(package, projectAssetsFilePath, null);
                     }
 
-                    ResolveDependencyVersionRanges(runtimePackages);
+                    ResolveDependencyVersionRanges(runtimePackages, projectAssetsFilePath);
 
                     packages.Add(runtimePackages, null, null);
                 }
@@ -104,7 +104,7 @@ namespace CycloneDX.Services
         /// <summary>
         /// Updates all dependencies with version ranges to the version it was resolved to.
         /// </summary>
-        private static void ResolveDependencyVersionRanges(NugetPackages runtimePackages)
+        private static void ResolveDependencyVersionRanges(NugetPackages runtimePackages, string projectAssetsFilePath)
         {
             var runtimePackagesLookup = runtimePackages.PackageCollection.ToLookup(x => x.Name.ToLowerInvariant());
             foreach (var runtimePackage in runtimePackages.PackageCollection)
@@ -123,8 +123,18 @@ namespace CycloneDX.Services
                             }
                             else
                             {
+                                var syntheticPackage = new NugetPackage
+                                {
+                                    Name = dependency.Key,
+                                    Version = versionRange.MinVersion.ToString(),
+                                    Scope = Component.ComponentScope.Required,
+                                    Dependencies = new Dictionary<string, HashSet<string>>()
+                                };
+                                runtimePackages.Add(syntheticPackage, projectAssetsFilePath, null);
+                                runtimePackage.ResolveDependency(dependency.Key, version, syntheticPackage.Version);
+                                runtimePackagesLookup = runtimePackages.PackageCollection.ToLookup(x => x.Name.ToLowerInvariant());
                                 // This should not happen, since all dependencies are resolved to a specific version.
-                                Console.Error.WriteLine($"Dependency ({dependency.Key}) with version range ({version}) did not resolve to a specific version.");
+                                Console.Error.WriteLine($"Dependency ({dependency.Key}) with version range ({version}) did not resolve to a specific version, synthesized {syntheticPackage.Name} {syntheticPackage.Version}.  PRoject files are not consistent and require updating!");
                             }
                         }
                     }

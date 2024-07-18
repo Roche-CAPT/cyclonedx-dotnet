@@ -100,7 +100,7 @@ namespace CycloneDX.Models
         {
             get
             {
-                return Packages.Keys;
+                return new List<NugetPackage>(Packages.Keys);
             }
         }
 
