@@ -535,22 +535,26 @@ namespace CycloneDX
             }
             if (bom.Metadata.Tools == null)
             {
-                bom.Metadata.Tools = new List<Tool>();
+                bom.Metadata.Tools = new ToolChoices();
             }
-            var index = bom.Metadata.Tools.FindIndex(p => p.Name == toolname);
+            if (bom.Metadata.Tools.Components == null)
+            {
+                bom.Metadata.Tools.Components = new List<Component>();
+            }
+            var index = bom.Metadata.Tools.Components.FindIndex(p => p.Name == toolname);
             if (index == -1)
             {
-                bom.Metadata.Tools.Add(new Tool
+                bom.Metadata.Tools.Components.Add(new Component
                 {
                     Name = toolname,
-                    Vendor = "CycloneDX",
+                    Publisher = "CycloneDX",
                     Version = Assembly.GetExecutingAssembly().GetName().Version.ToString()
                 }
                 );
             }
             else
             {
-                bom.Metadata.Tools[index].Version = Assembly.GetExecutingAssembly().GetName().Version.ToString();
+                bom.Metadata.Tools.Components[index].Version = Assembly.GetExecutingAssembly().GetName().Version.ToString();
             }
         }
     }

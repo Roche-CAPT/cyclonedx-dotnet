@@ -105,9 +105,10 @@ namespace CycloneDX.Tests
             bom = Program.ReadMetaDataFromFile(bom, Path.Join(resourcePath, "cycloneDX-metadata-template.xml"));
             Assert.NotNull(bom.Metadata);
             Assert.Matches("CycloneDX", bom.Metadata.Component.Name);
-            Assert.NotEmpty(bom.Metadata.Tools);
-            Assert.Matches("CycloneDX", bom.Metadata.Tools[0].Vendor);
-            Assert.Matches("1.2.0", bom.Metadata.Tools[0].Version);
+            Assert.NotNull(bom.Metadata.Tools);
+            Assert.NotEmpty(bom.Metadata.Tools.Components);
+            Assert.Matches("CycloneDX", bom.Metadata.Tools.Components[0].Publisher);
+            Assert.Matches("1.2.0", bom.Metadata.Tools.Components[0].Version);
         }
     }
 }
