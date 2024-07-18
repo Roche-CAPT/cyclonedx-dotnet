@@ -552,7 +552,8 @@ namespace CycloneDX
                 {
                     Name = toolname,
                     Publisher = "CycloneDX",
-                    Version = Assembly.GetExecutingAssembly().GetName().Version.ToString()
+                    Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(),
+                    Type = Component.Classification.Application
                 }
                 );
             }
