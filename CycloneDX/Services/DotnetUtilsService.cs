@@ -86,7 +86,7 @@ namespace CycloneDX.Services
 
             return new DotnetUtilsResult<string>
             {
-                ErrorMessage = commandResult.StdErr
+                ErrorMessage = System.String.IsNullOrEmpty(commandResult.StdErr) ? commandResult.StdOut : commandResult.StdErr
             };
         }
 
