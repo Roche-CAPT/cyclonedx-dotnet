@@ -179,6 +179,14 @@ namespace CycloneDX.Services
             {
                 packages.AddTargetFramework(Regex.Replace(node.InnerText.Trim(), @"^v?(\d+(\.\d(\.\d)?)?)$", "$1"), projectFilePath);
             }
+            foreach (XmlNode node in xmldoc.SelectNodes($"/{NS}Project/{NS}PropertyGroup/{NS}TargetFramework", nsmgr))
+            {
+                var versionString = Regex.Replace(node.InnerText.Trim(), @"^net(coreapp|standard)?(\d+(\.\d)?)$", "$2");
+                string version;
+                if (versionString.Contains('.')) version = versionString;
+                else version = Regex.Replace(versionString, ".", "$0.").TrimEnd('.');
+                packages.AddTargetFramework(version, projectFilePath);
+            }
         }
 
         static internal String GetProjectProperty(string projectFilePath, string baseIntermediateOutputPath)
