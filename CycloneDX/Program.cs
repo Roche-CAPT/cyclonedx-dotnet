@@ -308,7 +308,7 @@ namespace CycloneDX
                     directDependencies.Dependencies.Add(new Dependency { Ref = component.BomRef });
                 }
 
-                var bomRefLookup = new Dictionary<(string, string), string>();
+                var componentLookup = new Dictionary<(string, string), Component>();
                 foreach (var package in packages.PackageCollection)
                 {
                     Component component = null;
@@ -332,7 +332,7 @@ namespace CycloneDX
                         components.Add(component);
                     }
 
-                    {
+                    { // Add source hint properties
                         string directory = new DirectoryInfo(Environment.CurrentDirectory).FullName;
                         var usage = packages.PackageUsage(package);
                         foreach (KeyValuePair<string, ISet<string>> entry in usage.SourceHints)
@@ -354,51 +354,59 @@ namespace CycloneDX
                     }
 
                     packageToComponent[package] = component;
-                    bomRefLookup[(component.Name.ToLower(CultureInfo.InvariantCulture), (component.Version.ToLower(CultureInfo.InvariantCulture)))] = component.BomRef;
+                    componentLookup[(component.Name.ToLower(CultureInfo.InvariantCulture), (component.Version.ToLower(CultureInfo.InvariantCulture)))] = component;
                 }
                 // now that we have all the bom ref lookups we need to enumerate all the dependencies
                 foreach (var package in packages.PackageCollection)
                 {
-                    var packageDependencies = new Dependency
+                    var component = packageToComponent[package];
+                    if (component.Scope != Component.ComponentScope.Excluded || !excludeDev)
                     {
-                        Ref = bomRefLookup[(package.Name.ToLower(CultureInfo.InvariantCulture), package.Version.ToLower(CultureInfo.InvariantCulture))],
-                        Dependencies = new List<Dependency>()
-                    };
-                    if (package.Dependencies != null && package.Dependencies.Any())
-                    {
-                        foreach (var dep in package.Dependencies)
+                        var packageDependencies = new Dependency
                         {
-                            foreach (var version in dep.Value)
+                            Ref = componentLookup[(package.Name.ToLower(CultureInfo.InvariantCulture), package.Version.ToLower(CultureInfo.InvariantCulture))].BomRef,
+                            Dependencies = new List<Dependency>()
+                        };
+                        if (package.Dependencies != null && package.Dependencies.Any())
+                        {
+                            foreach (var dep in package.Dependencies)
                             {
-                                var lookupKey = (dep.Key.ToLower(CultureInfo.InvariantCulture), version.ToLower(CultureInfo.InvariantCulture));
-                                if (!bomRefLookup.ContainsKey(lookupKey))
+                                foreach (var version in dep.Value)
                                 {
-                                    var packageNameMatch = bomRefLookup.Where(x => x.Key.Item1 == dep.Key.ToLower(CultureInfo.InvariantCulture)).ToList();
-                                    if (packageNameMatch.Count == 1)
+                                    var lookupKey = (dep.Key.ToLower(CultureInfo.InvariantCulture), version.ToLower(CultureInfo.InvariantCulture));
+                                    if (!componentLookup.ContainsKey(lookupKey))
                                     {
-                                        lookupKey = packageNameMatch.First().Key;
+                                        var packageNameMatch = componentLookup.Where(x => x.Key.Item1 == dep.Key.ToLower(CultureInfo.InvariantCulture)).ToList();
+                                        if (packageNameMatch.Count == 1)
+                                        {
+                                            lookupKey = packageNameMatch.First().Key;
+                                        }
+                                        else
+                                        {
+                                            var sources = string.Join(", ", packages.PackageSources(package));
+                                            Console.Error.WriteLine($"Unable to locate valid component for {dep.Key} {version}, which is used by {package.Name} {package.Version} in {sources}");
+                                            lookupKey = (null, null);
+                                            //return (int)ExitCode.UnableToLocateDependencyBomRef;
+                                        }
                                     }
-                                    else
-                                    {
-                                        var sources = string.Join(", ", packages.PackageSources(package));
-                                        Console.Error.WriteLine($"Unable to locate valid bom ref for {dep.Key} {version}, which is used by {package.Name} {package.Version} in {sources}");
-                                        lookupKey = (null, null);
-                                        //return (int)ExitCode.UnableToLocateDependencyBomRef;
-                                    }
-                                }
 
-                                if (lookupKey != (null, null)) {
-                                    var bomRef = bomRefLookup[lookupKey];
-                                    transitiveDependencies.Add(bomRef);
-                                    packageDependencies.Dependencies.Add(new Dependency
+                                    if (lookupKey != (null, null))
                                     {
-                                        Ref = bomRef
-                                    });
+                                        var dependendOn = componentLookup[lookupKey];
+                                        if (dependendOn.Scope != Component.ComponentScope.Excluded || !excludeDev)
+                                        {
+                                            transitiveDependencies.Add(dependendOn.BomRef);
+                                            packageDependencies.Dependencies.Add(new Dependency
+                                            {
+                                                Ref = dependendOn.BomRef
+                                            });
+                                        }
+                                    }
                                 }
                             }
                         }
+                        dependencies.Add(packageDependencies);
                     }
-                    dependencies.Add(packageDependencies);
                 }
             }
             catch (InvalidGitHubApiCredentialsException)
