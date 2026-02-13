@@ -128,6 +128,7 @@ namespace CycloneDX.Services
                 packages.Add(projectPackages, projectFilePath, null);
             }
 
+            packages.PropagateExclude();
             return packages;
         }
     }

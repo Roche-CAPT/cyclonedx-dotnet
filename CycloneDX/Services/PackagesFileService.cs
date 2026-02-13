@@ -79,6 +79,8 @@ namespace CycloneDX.Services
                     }
                 }
             }
+
+            packages.PropagateExclude();
             return packages;
         }
 
@@ -98,6 +100,7 @@ namespace CycloneDX.Services
                 packages.Add(newPackages, null, null);
             }
 
+            packages.PropagateExclude();
             return packages;
         }
     }

@@ -17,9 +17,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using JetBrains.Annotations;
 using NuGet.Packaging;
 
 namespace CycloneDX.Models
@@ -130,6 +134,7 @@ namespace CycloneDX.Models
             }
         }
 
+
         public void AddTargetFrameworks(HashSet<string> targetFrameworks, string sourceFile)
         {
             foreach (var targetFrameworkVersion in targetFrameworks) AddTargetFramework(targetFrameworkVersion, sourceFile);
@@ -139,6 +144,62 @@ namespace CycloneDX.Models
         {
             if (!TargetFrameworks.ContainsKey(targetFrameworkVersion)) TargetFrameworks[targetFrameworkVersion] = new NugetPackageUsage();
             if (sourceFile != null) TargetFrameworks[targetFrameworkVersion].Add(sourceFile, new HashSet<string>());
+        }
+
+        public void PropagateExclude()
+        {
+            // Create the lookup
+            var packagesLookup = new Dictionary<(string, string), ReversePackage>();
+            var queue = new Queue<ReversePackage>();
+            foreach (var package in Packages.Keys)
+            {
+                var reversePackage = new ReversePackage();
+                reversePackage.Package = package;
+                reversePackage.Parents = new List<ReversePackage>();
+                packagesLookup[(package.Name.ToLower(CultureInfo.InvariantCulture), (package.Version.ToLower(CultureInfo.InvariantCulture)))] = reversePackage;
+                if (package.Scope == Component.ComponentScope.Excluded) queue.Enqueue(reversePackage);
+            }
+
+            // Populate the tree
+            foreach (var package in Packages.Keys)
+            {
+                var parent = packagesLookup[(package.Name.ToLower(CultureInfo.InvariantCulture), (package.Version.ToLower(CultureInfo.InvariantCulture)))];
+                foreach (var dependency in package.Dependencies.Keys)
+                {
+                    foreach (var version in package.Dependencies[dependency])
+                    {
+                        var child = packagesLookup[(dependency.ToLower(CultureInfo.InvariantCulture), (version.ToLower(CultureInfo.InvariantCulture)))];
+                        child.Parents.Add(parent);
+                        child.HadParents = true;
+                    }
+                }
+            }
+
+            // Propagate excludes
+            while (queue.Count > 0)
+            {
+                var reverse = queue.Dequeue();
+                foreach (var dependency in reverse.Package.Dependencies.Keys)
+                {
+                    foreach (var version in reverse.Package.Dependencies[dependency])
+                    {
+                        var child = packagesLookup[(dependency.ToLower(CultureInfo.InvariantCulture), (version.ToLower(CultureInfo.InvariantCulture)))];
+                        child.Parents.Remove(reverse);
+                        if (child.Parents.Count <= 0)
+                        {
+                            child.Package.Scope = Component.ComponentScope.Excluded;
+                            queue.Enqueue(child);
+                        }
+                    }
+                }
+            }
+        }
+
+        public class ReversePackage
+        {
+            public NugetPackage Package { get; set; }
+            public List<ReversePackage> Parents { get; set; }
+            public bool HadParents { get; set; }
         }
     }
 }

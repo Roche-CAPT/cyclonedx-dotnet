@@ -90,6 +90,7 @@ namespace CycloneDX.Services
                 }
             }
 
+            packages.PropagateExclude();
             return packages;
         }
         public bool SetIsDirectReference(LibraryDependency dependency)

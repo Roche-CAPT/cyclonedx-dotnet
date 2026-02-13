@@ -270,6 +270,7 @@ namespace CycloneDX.Services
             // Add framework versions & references from the project file
             ParseProject(projectFilePath, packages);
 
+            packages.PropagateExclude();
             return packages;
         }
 
