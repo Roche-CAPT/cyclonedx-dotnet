@@ -164,13 +164,16 @@ namespace CycloneDX.Models
             foreach (var package in Packages.Keys)
             {
                 var parent = packagesLookup[(package.Name.ToLower(CultureInfo.InvariantCulture), (package.Version.ToLower(CultureInfo.InvariantCulture)))];
-                foreach (var dependency in package.Dependencies.Keys)
+                if (package.Dependencies != null)
                 {
-                    foreach (var version in package.Dependencies[dependency])
+                    foreach (var dependency in package.Dependencies.Keys)
                     {
-                        var child = packagesLookup[(dependency.ToLower(CultureInfo.InvariantCulture), (version.ToLower(CultureInfo.InvariantCulture)))];
-                        child.Parents.Add(parent);
-                        child.HadParents = true;
+                        foreach (var version in package.Dependencies[dependency])
+                        {
+                            var child = packagesLookup[(dependency.ToLower(CultureInfo.InvariantCulture), (version.ToLower(CultureInfo.InvariantCulture)))];
+                            child.Parents.Add(parent);
+                            child.HadParents = true;
+                        }
                     }
                 }
             }
